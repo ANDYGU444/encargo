@@ -1,6 +1,6 @@
 # Encargo
 
-App instalable (PWA) para administrar territorios: mapa, entregas, direcciones y hermanos.
+App instalable (PWA) para administrar territorios (mapa, entregas, direcciones, hermanos) y reuniones (programa de entre semana y fin de semana, publicadores, informes).
 Este repositorio solo lleva la app y datos inventados. **Nunca subas aquí datos reales.**
 
 ## 1. Publicar la app
@@ -23,6 +23,14 @@ Haz **una llave por dispositivo**, todas desde la cuenta dueña del repositorio.
 
 ## Actualizar a una versión nueva
 Sube los archivos nuevos encima de los anteriores en el repositorio público y vuelve a abrir la app con internet. Los datos no se tocan.
+
+## Reuniones
+1. **Ajustes > Reuniones:** pon los días, las horas y cuántos turnos de apoyo hay.
+2. **Administración > Publicadores:** agrégalos (se puede pegar la lista) y marca en cada ficha lo que puede hacer.
+3. **Entre semana > Pegar programa:** copia la semana desde jw.org y se llenan las partes, los minutos y las canciones.
+4. **Repartir lo que falta:** pone en cada espacio a quien lleva más tiempo sin hacerlo. No usa a quien está fuera, no repite a nadie en la misma reunión (salvo una oración si no hay más gente) y pone ayudantes del mismo sexo o de la familia. Siempre revisa el resultado.
+
+El programa impreso, los avisos y los textos copiados para WhatsApp ya no están cifrados.
 
 ## Mapas
 Los mapas son en vivo: no se guarda una copia, siempre se ve lo último que publicó cada proveedor.
@@ -53,7 +61,7 @@ Las condiciones de Google no permiten calcar casas ni calles sobre su satélite.
 
 ## Para programar
 Sin compilación ni dependencias: `python3 -m http.server` en esta carpeta y listo.
-`cripto.js` cifra, `datos.js` tiene las reglas, `github.js` lee y guarda, `almacen.js` maneja el estado, `mapa.js` el mapa, `google.js` lo de Google, `lugares.js` el buscador, `imprimir.js` la hoja y `app.js` las pantallas.
+`programa.js` tiene las reglas de las reuniones, `reuniones.js` y `publicadores.js` sus pantallas. `cripto.js` cifra, `datos.js` tiene las reglas, `github.js` lee y guarda, `almacen.js` maneja el estado, `mapa.js` el mapa, `google.js` lo de Google, `lugares.js` el buscador, `imprimir.js` la hoja y `app.js` las pantallas.
 
 Incluye Leaflet (BSD-2), qrcode-generator (MIT) y la letra Overpass (OFL). Mapas © OpenStreetMap.
 

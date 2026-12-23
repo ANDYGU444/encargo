@@ -1,5 +1,5 @@
 // Reglas de los datos, sin pantalla ni red: así se pueden probar aparte.
-export const COLS = ['territorios', 'asignaciones', 'direcciones', 'hermanos', 'tipos', 'ajustes'];
+export const COLS = ['territorios', 'asignaciones', 'direcciones', 'hermanos', 'tipos', 'ajustes', 'asignados', 'semanas', 'finde', 'discursos', 'visitantes', 'informes'];
 
 export const TIPOS_BASE = [
   ['urbano', 'Urbano', '#2f6fb5'], ['rural', 'Rural', '#3f7d3a'],
@@ -18,7 +18,8 @@ export function vacia() {
 // Los borrados se guardan como marca vacía para que no "revivan" desde otro dispositivo.
 export function unir(local, remoto) {
   let cambioLocal = false, faltaEnRemoto = false;
-  for (const c of COLS) {
+  // También las listas que esta versión no conoce: un dispositivo sin actualizar no debe botar datos nuevos.
+  for (const c of new Set([...COLS, ...Object.keys(remoto)])) {
     const L = (local[c] ??= {}), R = remoto[c] ?? {};
     for (const id of new Set([...Object.keys(L), ...Object.keys(R)])) {
       const l = L[id]?.mod ?? -1, r = R[id]?.mod ?? -1;

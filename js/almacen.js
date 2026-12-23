@@ -1,6 +1,6 @@
 // Estado de la app, guardado cifrado en el dispositivo y sincronización.
 import { derivar, cifrar, descifrar, revisarSobre } from './cripto.js';
-import { vacia, unir } from './datos.js';
+import { vacia, unir, COLS } from './datos.js';
 import * as gh from './github.js';
 
 export const S = { modo: null, db: null, clave: null, cfg: null, sync: 'local', aviso: '', hora: null };
@@ -48,7 +48,7 @@ function persistir() {
 }
 
 // ---- Entrar y salir ----
-function entrar(clave, db, cfg) { Object.assign(S, { modo: 'real', clave, db, cfg, sync: cfg.llave ? 'pendiente' : 'local', aviso: '' }); }
+function entrar(clave, db, cfg) { for (const c of COLS) db[c] ??= {}; Object.assign(S, { modo: 'real', clave, db, cfg, sync: cfg.llave ? 'pendiente' : 'local', aviso: '' }); }
 
 export async function crear(contrasena, persona) {
   entrar(await derivar(contrasena), vacia(), { ...NUEVA_CFG(), persona });

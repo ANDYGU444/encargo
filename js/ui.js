@@ -20,6 +20,8 @@ const TRAZOS = {
   entregas: 'M4 8h13l-4-4M20 16H7l4 4',
   direcciones: 'M12 21c5-6 7-8.5 7-12a7 7 0 0 0-14 0c0 3.5 2 6 7 12zM9.5 9h5',
   hermanos: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2.300.8 3.5 2.700 3.5 5.5',
+  admin: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6',
+  adelante: 'M9 5l7 7-7 7', abajo: 'M6 9l6 6 6-6', aviso: 'M12 4l9 16H3zM12 10v4M12 17v.2', varita: 'M5 19L15 9M17 3v4M15 5h4M20 10v3M18.5 11.5h3M9 4v3M7.5 5.5h3', pegar: 'M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6M9 16h4',
   ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   candado: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   mas: 'M12 5v14M5 12h14', atras: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18',
@@ -44,11 +46,11 @@ export function firma() {
   return h('p', { class: 'firma' }, 'Hecho por ', h('a', { href: 'https://rfcreativestudio.com/', target: '_blank', rel: 'noopener', title: 'RF Creative Studio' }, 'RF'));
 }
 
-export function tostada(texto, mal) {
+export function tostada(texto, mal, accion) {
   document.querySelector('.tostada')?.remove();
-  const t = h('div', { class: `tostada ${mal ? 'mal' : ''}`, role: mal ? 'alert' : 'status' }, texto);
+  const t = h('div', { class: `tostada ${mal ? 'mal' : ''}`, role: mal ? 'alert' : 'status' }, texto, accion && h('button', { type: 'button', onclick: () => { t.remove(); accion[1](); } }, accion[0]));
   (document.querySelector('dialog[open]') ?? document.body).append(t);
-  setTimeout(() => t.remove(), mal ? 6000 : 3200);
+  setTimeout(() => t.remove(), accion ? 12000 : mal ? 6000 : 3200);
 }
 
 let n = 0;
@@ -60,10 +62,10 @@ export function campo(c) {
   const id = `c${++n}`, com = { id, name: c.n, required: c.req, 'aria-describedby': c.ayuda && `${id}a` };
   let e;
   if (c.t === 'select') { e = h('select', com, c.op.map(([v, t]) => h('option', { value: v }, t))); if (c.v != null) e.value = c.v; }
-  else if (c.t === 'area') e = h('textarea', { ...com, rows: '3', value: c.v ?? '' });
+  else if (c.t === 'area') e = h('textarea', { ...com, rows: '3', placeholder: c.ej, value: c.v ?? '' });
   else if (c.t === 'check') return h('label', { class: 'check' }, h('input', { id, name: c.n, type: 'checkbox', checked: !!c.v }), h('span', null, c.l, c.ayuda && h('small', null, c.ayuda)));
-  else e = h('input', { ...com, type: c.t ?? 'text', value: String(c.v ?? ''), min: c.min, max: c.max, minlength: c.minl, placeholder: c.ej, autocomplete: c.auto ?? 'off', autocapitalize: c.t === 'password' ? 'none' : null, spellcheck: c.crudo ? 'false' : null });
-  return h('div', { class: 'campo' }, h('label', { for: id }, c.l), e, c.ayuda && h('small', { id: `${id}a` }, c.ayuda));
+  else e = h('input', { ...com, type: c.t ?? 'text', value: String(c.v ?? ''), min: c.min, max: c.max, minlength: c.minl, list: c.lista?.length ? `${id}l` : null, placeholder: c.ej, autocomplete: c.auto ?? 'off', autocapitalize: c.t === 'password' ? 'none' : null, spellcheck: c.crudo ? 'false' : null });
+  return h('div', { class: 'campo' }, h('label', { for: id }, c.l), e, c.lista?.length > 0 && h('datalist', { id: `${id}l` }, c.lista.map((v) => h('option', { value: v }))), c.ayuda && h('small', { id: `${id}a` }, c.ayuda));
 }
 export const valores = (form) => Object.fromEntries([...form.elements].filter((e) => e.name).map((e) => [e.name, e.type === 'checkbox' ? e.checked : e.type === 'password' ? e.value : e.value.trim()]));
 
@@ -87,10 +89,23 @@ export function ventana({ titulo, intro, campos = [], ok = 'Guardar', peligro, h
     form.querySelector('.cuerpo input, .cuerpo select, .cuerpo textarea')?.focus();
   });
 }
+export function dialogo(titulo, cuerpo, pie) {
+  const d = h('dialog', { onclose: () => d.remove() }, h('div', { class: 'caja' }, h('header', null, h('h2', null, titulo), soloIcono('cerrar', 'Cerrar', () => d.close())), h('div', { class: 'cuerpo' }, cuerpo), h('footer', null, pie)));
+  document.body.append(d); d.showModal(); return d;
+}
 export const confirmar = (titulo, intro, ok) => ventana({ titulo, intro, ok, peligro: true });
 
 const F = new Intl.DateTimeFormat('es-CR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 export const fecha = (s) => (s ? F.format(new Date(`${s}T00:00:00Z`)) : '');
+const U = (s) => new Date(`${s}T00:00:00Z`), FM = (o) => new Intl.DateTimeFormat('es-CR', { ...o, timeZone: 'UTC' });
+const F_DIA = FM({ weekday: 'long', day: 'numeric', month: 'long' }), F_MES = FM({ month: 'long' }), F_CORTO = FM({ month: 'short' }), mayus = (s) => s[0].toUpperCase() + s.slice(1);
+export const eldia = (s) => F_DIA.format(U(s)).replace(',', ''); // jueves 31 de diciembre
+export const dia = (s) => mayus(eldia(s));
+export const mesLargo = (m) => `${mayus(F_MES.format(U(`${m}-01`)))} ${m.slice(0, 4)}`;
+export function rango(lunes, corto) { // "21 al 27 de diciembre"
+  const a = U(lunes), b = new Date(+a + 6 * 864e5), f = corto ? F_CORTO : F_MES, igual = a.getUTCMonth() === b.getUTCMonth();
+  return corto ? `${a.getUTCDate()}${igual ? '' : ` ${f.format(a)}`} al ${b.getUTCDate()} ${f.format(b)}` : `${a.getUTCDate()}${igual ? '' : ` de ${f.format(a)}`} al ${b.getUTCDate()} de ${f.format(b)}`;
+}
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 export function hace(d) {
   if (d === Infinity) return 'Sin registro de trabajo';
