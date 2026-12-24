@@ -234,3 +234,4 @@ h3, h4 { margin: 0; } .parteseccion > h3 { font-size: 1rem; font-weight: 750; co
 .parte { grid-template-columns: minmax(17rem, 1.25fr) minmax(0, 1fr); } .temaparte { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto 44px; gap: .35rem; align-items: center; } .temaparte .btn { border-color: transparent; } .min { display: flex; align-items: center; gap: .25rem; font-size: .875rem; color: var(--suave); } .min input { width: 3.6rem; min-height: 42px; padding: .3rem .4rem; border-color: var(--borde); color: var(--texto); }
 dt.solo { grid-column: 1 / -1; } .horarios { width: 100%; } .horarios .fila { cursor: default; } .horarios .fila:hover b { text-decoration: none; }
 @media (max-width: 860px) { .parte { grid-template-columns: minmax(0, 1fr); } }
+.parte .casillas { grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
