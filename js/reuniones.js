@@ -12,7 +12,7 @@ const TODOS = [...P.AREAS.dep, ...P.AREAS.av];
 export function crear(K) {
   const db = K.db, nombre = (id) => db().hermanos[id]?.nombre ?? '';
   const orador = (l) => nombre(P.quien(db(), l, 'f.orador')) || P.finde(db(), l).visitante;
-  const valor = (l, p) => (p.id === 'f.orador' ? orador(l) : nombre(P.quien(db(), l, p.id)));
+  const valor = (l, p) => (p.id === 'f.orador' ? orador(l) : nombre(P.quien(db(), l, p.id) ?? (p.id === 'v.conclusion' ? P.quien(db(), l, 'v.presidente') : null)));
   const guardarA = (l, puesto, hermano) => { const id = `${l}|${puesto}`; return hermano ? A.guardar('asignados', { id, lunes: l, puesto, hermano }) : A.borrar([['asignados', id]]); };
   const copiar = (t, bien) => K.intentar(() => navigator.clipboard.writeText(t).catch(() => { throw new Error('El navegador no dejó copiar.'); }), bien);
   const hora = (l, r) => P.cuando(db(), l, r).hora;
@@ -29,7 +29,7 @@ export function crear(K) {
     const d = dialogo(p.parte ? p.parte.t : p.etiqueta, [h('p', null, `${p.parte ? `${p.etiqueta}, ` : ''}${eldia(P.fechaDe(db(), l, p.r))}. Arriba sale quien ${P.AREAS[p.s] ? 'menos veces ha servido este mes' : 'lleva más tiempo sin hacerlo'}.`),
       h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar', oninput: (e) => { o.q = e.target.value; listar(); } }),
       h('p', { class: 'titulos' }, h('span', null, 'Nombre'), h('span', null, 'Última vez')), ul],
-    [actual && boton('Dejar vacío', async () => { d.close(); await guardarA(l, p.id, null); }, 'texto peligro'), h('span', { class: 'sep' }), h('label', { class: 'check corto' }, h('input', { type: 'checkbox', onchange: (e) => { o.todos = e.target.checked; listar(); } }), 'Ver a todos'), boton('Cerrar', () => d.close())]);
+    [actual && boton(p.id === 'v.conclusion' ? 'Que las dé el presidente' : 'Dejar vacío', async () => { d.close(); await guardarA(l, p.id, null); }, 'texto peligro'), h('span', { class: 'sep' }), h('label', { class: 'check corto' }, h('input', { type: 'checkbox', onchange: (e) => { o.todos = e.target.checked; listar(); } }), 'Ver a todos'), boton('Cerrar', () => d.close())]);
     listar();
   }
 
@@ -71,7 +71,7 @@ export function crear(K) {
   // ---- Piezas ----
   function casilla(l, p, us) {
     const v = valor(l, p), id = P.quien(db(), l, p.id), av = id ? P.avisosDe(db(), us, l, p, id) : [], f = p.id === 'f.orador' && P.finde(db(), l);
-    return h('button', { type: 'button', class: `casilla ${v ? '' : p.opcional ? 'libre' : 'falta'}`, onclick: () => tocar(l, p) }, h('small', null, p.etiqueta), h('b', null, v || (p.opcional ? 'Opcional' : 'Elegir')),
+    return h('button', { type: 'button', class: `casilla ${v ? '' : p.opcional ? 'libre' : 'falta'}`, onclick: () => tocar(l, p) }, h('small', null, p.etiqueta), h('b', null, v || (p.id === 'v.conclusion' ? 'El presidente' : p.opcional ? 'Opcional' : 'Elegir')),
       f && f.visitante && h('small', null, f.congregacion), av.length > 0 && h('small', { class: 'ojo' }, icono('aviso'), av.join('. ')));
   }
   const quitarParte = async (l, x) => { const w = P.semana(db(), l); await A.guardar('semanas', { ...w, partes: w.partes.filter((y) => y.id !== x.id) }); await A.borrar(D.lista(db(), 'asignados').filter((a) => a.lunes === l && a.puesto.startsWith(`v.${x.id}.`)).map((a) => ['asignados', a.id])); };
@@ -169,7 +169,7 @@ export function crear(K) {
         const de = (b) => ps.filter((p) => p.parte?.id === x.id && !!p.sala === b).map(v).filter(Boolean).join(' / '), B = de(true);
         return [`${w.partes.indexOf(x) + 1}. ${P.titulo(x)} (${x.m} min)`, w.tipo === 'visita' && x.k === 'estudio' ? 'Superintendente de circuito' : de(false) + (B ? `. Sala auxiliar: ${B}` : '')];
       })]]);
-      out.push(['fin', [...can(2), ...una('fin')]]);
+      const fin = una('fin'), k = fin.findIndex(([t]) => t.startsWith('Oración')); out.push(['fin', [...fin.slice(0, k < 0 ? fin.length : k), ...can(2), ...(k < 0 ? [] : fin.slice(k))]]);
     }
     if (turnos) for (const s in P.AREAS) out.push([s, Object.entries(P.puestos(db(), l, r, s).reduce((g, p) => { if (v(p)) (g[P.ROLES[p.rol][0]] ??= []).push(v(p)); return g; }, {})).map(([k, xs]) => [k, xs.join(', ')])]);
     return out.filter(([, xs]) => xs.length);

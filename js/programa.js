@@ -66,6 +66,7 @@ function todosPuestos(db, lunes, r) {
         if (doble) pon(`${p.id}.d`, 'ayudante', 'Ayudante', { ...y, sala: true, par: `v.${p.id}.c` });
       }
     }
+    pon('conclusion', 'presidenteV', 'Palabras de conclusión', { s: 'fin', opcional: true }); // vacío: las da el presidente
     pon('oracion2', 'oracion', 'Oración final', { s: 'fin', opcional: visita });
   } else {
     if (!visita) pon('orador', 'orador', 'Orador', { s: 'finde', manual: true });
