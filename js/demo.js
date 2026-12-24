@@ -1,6 +1,7 @@
 // Datos inventados. Las figuras no siguen calles reales ni corresponden a ninguna congregación.
 import { vacia, hoy, sumar, inicioAnoServicio } from './datos.js';
 import * as R from './programa.js';
+import * as Sa from './salidas.js';
 
 export function datosDemo() {
   const db = vacia(), h = hoy(), pon = (c, r) => { db[c][r.id] = { ...r, mod: 1, por: 'Prueba' }; };
@@ -24,6 +25,7 @@ export function datosDemo() {
     const l = sumar(lun, 7 * i), v = db.visitantes[`v${(i + 9) % 3}`], loc = i % 2 === 0;
     pon('finde', { ...R.finde(db, l), visitante: loc ? '' : v.nombre, congregacion: loc ? '' : v.congregacion, numero: String(i + 9), titulo: `Tema de ejemplo número ${i + 9}`, confirmado: i < 2 });
     if (loc) pon('asignados', { id: `${l}|f.orador`, lunes: l, puesto: 'f.orador', hermano: anc[((i + 8) / 2) % 7].id });
+    for (const r of ['v', 'f']) for (const s of ['dep', 'av']) if (i < 1) R.repartir(db, l, r, s).nuevos.forEach((a) => pon('asignados', a));
     if (i < 2) for (const r of ['v', 'f']) R.repartir(db, l, r).nuevos.forEach((a, n) => { if (i < 1 || n % 5 !== 4) pon('asignados', a); });
   }
   const ini = inicioAnoServicio(h).slice(0, 7), ult = R.mesAnterior(h);
@@ -53,5 +55,7 @@ export function datosDemo() {
     const q = P(Math.floor(t / 4), t % 4);
     pon('direcciones', { id: `d${i}`, territorio: `t${t}`, texto, estado, clase: ['Casa', 'Casa', 'Finca', 'Apartamento', 'Casa'][i], numero: '', fecha: sumar(h, -d), notas: '', lat: q[0] - a * 0.0046, lng: q[1] + b * 0.0056 });
   });
+  Sa.PLANTILLA.forEach((s) => pon('salidas', s));
+  for (const m of [R.otroMes(h.slice(0, 7), -1), h.slice(0, 7)]) Sa.armar(db, m).filas.forEach((r) => pon('predicacion', r));
   return db;
 }

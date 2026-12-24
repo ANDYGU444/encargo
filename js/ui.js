@@ -20,6 +20,7 @@ const TRAZOS = {
   entregas: 'M4 8h13l-4-4M20 16H7l4 4',
   direcciones: 'M12 21c5-6 7-8.5 7-12a7 7 0 0 0-14 0c0 3.5 2 6 7 12zM9.5 9h5',
   hermanos: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2.300.8 3.5 2.700 3.5 5.5',
+  bajar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   admin: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6',
   adelante: 'M9 5l7 7-7 7', abajo: 'M6 9l6 6 6-6', aviso: 'M12 4l9 16H3zM12 10v4M12 17v.2', varita: 'M5 19L15 9M17 3v4M15 5h4M20 10v3M18.5 11.5h3M9 4v3M7.5 5.5h3', pegar: 'M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6M9 16h4',
   ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',

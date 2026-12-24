@@ -30,7 +30,12 @@ Sube los archivos nuevos encima de los anteriores en el repositorio público y v
 3. **Entre semana > Pegar programa:** copia la semana desde jw.org y se llenan las partes, los minutos y las canciones. También se puede escribir o pegar cada tema en su renglón.
 4. **Repartir lo que falta:** pone en cada espacio a quien lleva más tiempo sin hacerlo. No usa a quien está fuera, no repite a nadie en la misma reunión (salvo una oración si no hay más gente) y pone ayudantes del mismo sexo o de la familia. Siempre revisa el resultado.
 
-El programa impreso, los avisos y los textos copiados para WhatsApp ya no están cifrados.
+5. **Departamentos** y **Audio y video:** tabla del mes, reparto parejo, descarga en imagen o PDF. En *Quién puede* se marca a cada hermano.
+6. **Territorios > Programas:** programa mensual de predicación a partir de una plantilla semanal.
+
+*Traer datos anteriores* pasa a Encargo lo guardado en las herramientas Departamentos y Programa de Territorios (del mismo navegador o pegando su respaldo).
+
+El programa impreso, las imágenes, los PDF, los avisos y los textos copiados para WhatsApp ya no están cifrados.
 
 ## Mapas
 Los mapas son en vivo: no se guarda una copia, siempre se ve lo último que publicó cada proveedor.

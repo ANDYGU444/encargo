@@ -1,5 +1,5 @@
 // Reglas de los datos, sin pantalla ni red: así se pueden probar aparte.
-export const COLS = ['territorios', 'asignaciones', 'direcciones', 'hermanos', 'tipos', 'ajustes', 'asignados', 'semanas', 'finde', 'discursos', 'visitantes', 'informes'];
+export const COLS = ['territorios', 'asignaciones', 'direcciones', 'hermanos', 'tipos', 'ajustes', 'asignados', 'semanas', 'finde', 'discursos', 'visitantes', 'informes', 'salidas', 'excepciones', 'predicacion'];
 
 export const TIPOS_BASE = [
   ['urbano', 'Urbano', '#2f6fb5'], ['rural', 'Rural', '#3f7d3a'],

@@ -59,6 +59,7 @@ export function crear(K, R) {
     if (D.lista(db(), 'asignaciones').some((a) => a.hermano === p.id && !a.devuelto)) return tostada(`${p.nombre} todavía tiene un territorio. Devuélvelo primero.`, true);
     const inf = D.lista(db(), 'informes').filter((x) => x.hermano === p.id), as = D.lista(db(), 'asignados').filter((x) => x.hermano === p.id);
     if (!await confirmar(`Eliminar a ${p.nombre}`, `También se borran ${plural(inf.length, 'informe', 'informes')} y ${plural(as.length, 'asignación', 'asignaciones')} de reuniones. Si solo se mudó, mejor cambia su situación en Congregación.`, 'Eliminar')) return;
+    const pr = D.lista(db(), 'predicacion').filter((x) => x.hid === p.id); if (pr.length) await A.guardar('predicacion', ...pr.map((x) => ({ ...x, hid: null, encargado: '' })));
     await A.borrar([['hermanos', p.id], ...inf.map((x) => ['informes', x.id]), ...as.map((x) => ['asignados', x.id])]); K.ir('publicadores');
   }
   function ausencias(p) {
@@ -70,15 +71,15 @@ export function crear(K, R) {
     const puede = (k) => p.sexo !== 'm' || P.DE_MUJER.includes(k), form = h('form', { class: 'asigna', onsubmit: (e) => e.preventDefault(), onchange: (e) => { if (e.target.dataset.g) { form.querySelectorAll(`[data-de=${e.target.dataset.g}]`).forEach((x) => { x.checked = e.target.checked; }); } leer(); } });
     const leer = () => { const v = {}; let d = p.discursos ?? ''; for (const e of form.elements) if (e.name === 'discursos') d = e.value.trim(); else if (e.name) v[e.name] = e.checked; poner({ asigna: v, discursos: d }); todosG(); };
     const todosG = () => form.querySelectorAll('[data-g]').forEach((t) => { const xs = [...form.querySelectorAll(`[data-de=${t.dataset.g}]`)], n = xs.filter((x) => x.checked).length; t.checked = n === xs.length; t.indeterminate = n > 0 && n < xs.length; });
-    const CL = { v: 'tesoros', m: 'maestros', c: 'vida', f: 'finde', t: 'turnos' };
-    form.append(...Object.entries(P.GRUPOS_ROL).map(([g, t]) => { const ks = Object.keys(P.ROLES).filter((k) => P.ROLES[k][1] === g && puede(k)); return ks.length ? h('fieldset', { class: `parteseccion ${CL[g]}` }, h('legend', null, h('label', null, h('input', { type: 'checkbox', 'data-g': g }), t)), ks.map((k) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: k, 'data-de': g, checked: !!p.asigna?.[k] }), P.ROLES[k][0])), g === 'f' && puede('orador') && campo({ n: 'discursos', l: 'Discursos que tiene preparados', v: p.discursos, ej: '12, 64, 126' })) : null; }).filter(Boolean));
+    const CL = { v: 'tesoros', m: 'maestros', c: 'vida', f: 'finde', d: 'dep', a: 'av', s: 'salidas' };
+    form.append(...Object.entries(P.GRUPOS_ROL).map(([g, t]) => { const ks = Object.keys(P.ROLES).filter((k) => P.ROLES[k][1] === g && puede(k)); return ks.length ? h('fieldset', { class: `parteseccion ${CL[g]}` }, h('legend', null, h('label', null, h('input', { type: 'checkbox', 'data-g': g }), t)), ks.map((k) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: k, 'data-de': g, checked: P.puede(p, k) }), P.ROLES[k][0])), g === 'f' && puede('orador') && campo({ n: 'discursos', l: 'Discursos que tiene preparados', v: p.discursos, ej: '12, 64, 126' })) : null; }).filter(Boolean));
     todosG();
     const n = p.sexo === 'm' ? 'una hermana' : { anciano: 'un anciano', siervo: 'un siervo ministerial' }[p.privilegio] ?? 'un publicador';
     return [h('div', { class: 'herramientas' }, boton(`Marcar lo usual para ${n}`, () => { const u = P.USUAL(p); form.querySelectorAll('[data-de]').forEach((x) => { x.checked = u.includes(x.name); }); leer(); }), h('p', null, 'Solo lo marcado aquí entra en el reparto automático.')), K.cuidar(form)];
   }
   function historial(p) {
     const us = P.usos(db()).filter((u) => u.hermano === p.id).sort((a, b) => b.fecha.localeCompare(a.fecha)), h0 = D.hoy(), que = (u) => (u.p.parte ? `${u.p.parte.t}, ${u.p.etiqueta.toLowerCase()}` : u.p.etiqueta);
-    const lista = (xs, prox) => h('ul', { class: 'filas' }, xs.map((u) => h('li', null, h('a', { href: `#${u.p.r === 'v' ? 'vida' : 'finde'}/${u.lunes}` }, h('span', null, h('b', null, que(u)), h('small', null, prox ? dia(u.fecha) : fecha(u.fecha)))), prox && boton('Copiar aviso', () => R.copiar(R.aviso(u), 'Aviso copiado.')))));
+    const lista = (xs, prox) => h('ul', { class: 'filas' }, xs.map((u) => h('li', null, h('a', { href: P.AREAS[u.p.s] ? `#${u.p.s === 'av' ? 'av' : 'departamentos'}/${u.fecha.slice(0, 7)}` : `#${u.p.r === 'v' ? 'vida' : 'finde'}/${u.lunes}` }, h('span', null, h('b', null, que(u)), h('small', null, prox ? dia(u.fecha) : fecha(u.fecha)))), prox && boton('Copiar aviso', () => R.copiar(R.aviso(u), 'Aviso copiado.')))));
     const pr = us.filter((u) => u.fecha >= h0).reverse(), an = us.filter((u) => u.fecha < h0);
     return h('div', { class: 'dosreuniones' }, h('section', null, h('h2', null, 'Lo que viene'), pr.length ? lista(pr, true) : h('p', { class: 'nada' }, 'No tiene nada asignado.')), h('section', null, h('h2', null, 'Lo que ya hizo'), an.length ? lista(an.slice(0, 60)) : h('p', { class: 'nada' }, 'Todavía no hay historial.')));
   }

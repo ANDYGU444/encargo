@@ -9,6 +9,8 @@ import { urlCalle, urlCalleDentro } from './google.js';
 import { hoja } from './imprimir.js';
 import { crear as crearReuniones } from './reuniones.js';
 import { crear as crearPublicadores } from './publicadores.js';
+import { crear as crearDepartamentos } from './departamentos.js';
+import { crear as crearPredicacion } from './predicacion.js';
 
 const raiz = document.getElementById('app');
 const MIN = 12;
@@ -16,8 +18,8 @@ const ESTADO = { libre: 'Libre', entregado: 'Entregado', vencido: 'Vencido' };
 const LUGAR = { 'no-visitar': 'No visitar', 'no-pasar': 'No pasar', nota: 'Nota', lugar: 'Solo ubicar' };
 const CLASE = ['Casa', 'Apartamento', 'Edificio', 'Condominio', 'Negocio', 'Restaurante', 'Hotel', 'Escuela', 'Parque', 'Finca', 'Otro'];
 // Menú: [sección, nombre, nombre de su primera pantalla, subsecciones]
-const SECCIONES = [['panel', 'Panel'], ['territorios', 'Territorios', 'Mapa y lista', [['entregas', 'Entregas'], ['direcciones', 'Direcciones'], ['hermanos', 'Hermanos']]],
-  ['admin', 'Administración', 'La semana', [['vida', 'Entre semana'], ['finde', 'Fin de semana'], ['publicadores', 'Publicadores'], ['informes', 'Informes']]], ['ajustes', 'Ajustes']];
+const SECCIONES = [['panel', 'Panel'], ['territorios', 'Territorios', 'Mapa y lista', [['entregas', 'Entregas'], ['direcciones', 'Direcciones'], ['hermanos', 'Hermanos'], ['programas', 'Programas']]],
+  ['admin', 'Administración', 'La semana', [['vida', 'Entre semana'], ['finde', 'Fin de semana'], ['departamentos', 'Departamentos'], ['av', 'Audio y video'], ['publicadores', 'Publicadores'], ['informes', 'Informes']]], ['ajustes', 'Ajustes']];
 const DENTRO = { t: 'territorios', imprimir: 'territorios', p: 'publicadores' };
 const filtros = { t: { q: '', estado: '', color: 'tipo', ocultos: new Set(), cerrados: new Set() }, e: { ver: 'abiertas', q: '' }, d: { q: '', estado: '' }, periodo: 'servicio', panel: '' };
 const ver = { direcciones: true, dibujos: true, vecinos: true, sombra: true };
@@ -539,8 +541,8 @@ function ajustes() {
 }
 
 const K = { db, ir, cabecera, buscador, elegir, vacio, coincide, intentar, pintar, callado, cuidar, soltar: () => { ocupado = false; } };
-const R = crearReuniones(K), Pu = crearPublicadores(K, R);
-const VISTAS = { imprimir: (id) => hoja({ id, S, A, D, tipo, nombre, LUGAR }), panel, territorios, t: territorio, entregas, direcciones, hermanos, ajustes, admin: R.admin, vida: R.vida, finde: R.finde, hoja: R.hoja, publicadores: Pu.publicadores, p: Pu.ficha, informes: Pu.informes };
+const R = crearReuniones(K), Pu = crearPublicadores(K, R), De = crearDepartamentos(K, R), programas = crearPredicacion(K, De);
+const VISTAS = { imprimir: (id) => hoja({ id, S, A, D, tipo, nombre, LUGAR }), panel, territorios, t: territorio, entregas, direcciones, hermanos, ajustes, admin: R.admin, vida: R.vida, finde: R.finde, hoja: R.hoja, publicadores: Pu.publicadores, p: Pu.ficha, informes: Pu.informes, departamentos: De.departamentos, av: De.av, programas };
 
 entrada().catch((e) => { raiz.textContent = `No se pudo abrir Encargo: ${e.message}`; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

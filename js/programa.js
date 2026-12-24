@@ -7,13 +7,18 @@ export const ROLES = {
   estudiante: ['Demostración', 'm'], ayudante: ['Ayudante', 'm'], discursoE: ['Discurso de estudiante', 'm'],
   parte: ['Partes y análisis', 'c'], estudio: ['Conducir el Estudio bíblico', 'c'], lectorEstudio: ['Lector del Estudio bíblico', 'c'],
   orador: ['Discurso público', 'f'], presidenteF: ['Presidente', 'f'], lectorAtalaya: ['Lector de La Atalaya', 'f'], oracionF: ['Oración final', 'f'], hospitalidad: ['Hospitalidad', 'f'],
-  acomodador: ['Acomodador', 't'], microfonos: ['Micrófonos', 't'], audio: ['Audio', 't'], video: ['Video', 't'], plataforma: ['Plataforma', 't'],
+  puerta: ['Acomodador Puerta', 'd'], auditorio: ['Acomodador Auditorio', 'd'], microfonos: ['Micrófonos', 'd'], plataforma: ['Plataforma', 'd'], parqueo: ['Parqueo', 'd'], salon: ['Abrir el Salón', 'd'],
+  video: ['Video', 'a'], audio: ['Audio', 'a'], salidas: ['Dirigir salidas a predicar', 's'],
 };
-export const GRUPOS_ROL = { v: 'Tesoros de la Biblia', m: 'Seamos mejores maestros', c: 'Nuestra vida cristiana', f: 'Fin de semana', t: 'Turnos de apoyo' };
+export const GRUPOS_ROL = { v: 'Tesoros de la Biblia', m: 'Seamos mejores maestros', c: 'Nuestra vida cristiana', f: 'Fin de semana', d: 'Departamentos', a: 'Audio y video', s: 'Predicación' };
+export const AREAS = { dep: ['puerta', 'auditorio', 'microfonos', 'plataforma', 'parqueo', 'salon'], av: ['video', 'audio'] };
+// Antes había un solo permiso de "acomodador": quien lo tenía puede los departamentos nuevos hasta que se indique otra cosa.
+export const puede = (p, rol) => !!(p.asigna?.[rol] ?? (['puerta', 'auditorio', 'parqueo', 'salon'].includes(rol) && p.asigna?.acomodador));
+export const idTurno = (rol, i) => (i === 1 && rol === 'puerta' ? 't.acomodador.1' : i === 1 && rol === 'auditorio' ? 't.acomodador.2' : `t.${rol}.${i}`);
 export const DE_MUJER = ['estudiante', 'ayudante', 'hospitalidad'];
-const TURNOS = ['acomodador', 'microfonos', 'audio', 'video', 'plataforma'];
+const TURNOS = [...AREAS.dep, ...AREAS.av];
 const VARON = ['lectura', 'estudiante', 'ayudante', 'discursoE', ...TURNOS, 'hospitalidad'];
-const SIERVO = [...VARON, 'oracion', 'oracionF', 'tesoros', 'perlas', 'parte', 'lectorEstudio', 'lectorAtalaya'];
+const SIERVO = [...VARON, 'oracion', 'oracionF', 'tesoros', 'perlas', 'parte', 'lectorEstudio', 'lectorAtalaya', 'salidas'];
 export const USUAL = (p) => (p.sexo === 'm' ? DE_MUJER : p.privilegio === 'anciano' ? Object.keys(ROLES) : p.privilegio === 'siervo' ? SIERVO : VARON);
 
 export const SEMANA = { normal: 'Semana normal', visita: 'Visita del superintendente de circuito', asamblea: 'Asamblea (sin reuniones)', sinV: 'Sin reunión de entre semana', sinF: 'Sin reunión de fin de semana' };
@@ -22,7 +27,7 @@ export const CLASES = { tesoros: [['tesoros', 'Discurso'], ['perlas', 'Perlas es
 const PARTES = [['tesoros', 'tesoros', '', 10], ['tesoros', 'perlas', 'Busquemos perlas escondidas', 10], ['tesoros', 'lectura', 'Lectura de la Biblia', 4], ['maestros', 'demo', 'Empiece conversaciones', 3], ['maestros', 'demo', 'Haga revisitas', 4], ['maestros', 'demo', 'Haga discípulos', 5], ['vida', 'parte', '', 15], ['vida', 'estudio', 'Estudio bíblico de la congregación', 30]]
   .map(([s, k, t, m], i) => ({ id: `p${i + 1}`, s, k, t, m }));
 
-export const ajustesR = (db) => ({ id: 'reuniones', diaV: 3, horaV: '19:00', diaF: 6, horaF: '10:00', salaB: false, acomodador: 2, microfonos: 2, audio: 1, video: 1, plataforma: 1, ...db.ajustes.reuniones });
+export const ajustesR = (db) => ({ id: 'reuniones', diaV: 3, horaV: '19:00', diaF: 6, horaF: '10:00', salaB: false, puerta: 1, auditorio: 1, microfonos: 2, plataforma: 1, parqueo: 1, salon: 1, video: 1, audio: 1, ...db.ajustes.reuniones });
 export const lunesDe = (f) => sumar(f, -((new Date(`${f}T00:00:00Z`).getUTCDay() + 6) % 7));
 export const titulo = (x) => x.t || { tesoros: 'Discurso', demo: 'Asignación de estudiante', discursoE: 'Discurso de estudiante' }[x.k] || 'Parte';
 // Los días de reunión pueden cambiar desde una fecha: lo anterior conserva su día. Una semana suelta también puede tener el suyo.
@@ -36,8 +41,14 @@ export function semana(db, lunes) { const x = db.semanas[lunes]; return { tipo: 
 export function finde(db, lunes) { const x = db.finde[lunes]; return { visitante: '', congregacion: '', numero: '', titulo: '', cancion: '', atalaya: '', confirmado: false, ...(x?.del ? null : x), id: lunes }; }
 export const hayReunion = (tipo, r) => tipo !== 'asamblea' && tipo !== (r === 'v' ? 'sinV' : 'sinF');
 
-// Todos los puestos por llenar de una reunión, en orden.
-export function puestos(db, lunes, r) {
+// Las reuniones de un mes, en orden de fecha.
+export function reunionesDe(db, mes) {
+  const out = []; for (let l = sumar(lunesDe(`${mes}-01`), -7); l.slice(0, 7) <= mes; l = sumar(l, 7)) for (const r of ['v', 'f']) { const f = fechaDe(db, l, r); if (f.slice(0, 7) === mes) out.push({ l, r, f, hay: hayReunion(semana(db, l).tipo, r) }); }
+  return out.sort((a, b) => a.f.localeCompare(b.f));
+}
+// Los puestos por llenar de una reunión, en orden. Área: 'reunion' (el programa), 'dep', 'av' o 'todo'.
+export const puestos = (db, lunes, r, area = 'reunion') => { const xs = todosPuestos(db, lunes, r); return area === 'todo' ? xs : xs.filter((p) => (AREAS[p.s] ? p.s : 'reunion') === area); };
+function todosPuestos(db, lunes, r) {
   const c = ajustesR(db), w = semana(db, lunes), out = [], visita = w.tipo === 'visita', sala = c.salaB && !visita;
   if (!hayReunion(w.tipo, r)) return out;
   const pon = (id, rol, etiqueta, x) => out.push({ id: `${r}.${id}`, r, rol, etiqueta, ...x });
@@ -61,7 +72,7 @@ export function puestos(db, lunes, r) {
     pon('presidente', 'presidenteF', 'Presidente', { s: 'finde' }); pon('lector', 'lectorAtalaya', 'Lector de La Atalaya', { s: 'finde', opcional: visita });
     pon('oracion', 'oracionF', 'Oración final', { s: 'finde', opcional: true }); pon('hospitalidad', 'hospitalidad', 'Hospitalidad', { s: 'finde', opcional: true });
   }
-  for (const t of TURNOS) for (let i = 1; i <= +c[t]; i++) pon(`t.${t}.${i}`, t, +c[t] > 1 ? `${ROLES[t][0]} ${i}` : ROLES[t][0], { s: 'turnos' });
+  for (const s in AREAS) for (const t of AREAS[s]) for (let i = 1; i <= +c[t]; i++) pon(idTurno(t, i), t, +c[t] > 1 ? `${ROLES[t][0]} ${i}` : ROLES[t][0], { s });
   return out;
 }
 export const quien = (db, lunes, id) => { const a = db.asignados[`${lunes}|${id}`]; return a && !a.del && db.hermanos[a.hermano] && !db.hermanos[a.hermano].del ? a.hermano : null; };
@@ -72,7 +83,7 @@ export const faltan = (db, lunes, r) => puestos(db, lunes, r).filter((p) => !p.o
 export function usos(db) {
   const ps = {}, out = [];
   for (const a of lista(db, 'asignados')) {
-    const r = a.puesto[0], k = `${a.lunes}${r}`, p = (ps[k] ??= new Map(puestos(db, a.lunes, r).map((x) => [x.id, x]))).get(a.puesto);
+    const r = a.puesto[0], k = `${a.lunes}${r}`, p = (ps[k] ??= new Map(puestos(db, a.lunes, r, 'todo').map((x) => [x.id, x]))).get(a.puesto);
     if (p) out.push({ hermano: a.hermano, lunes: a.lunes, fecha: fechaDe(db, a.lunes, r), p });
   }
   return out;
@@ -84,33 +95,38 @@ const orar = (rol) => rol === 'oracion' || rol === 'oracionF';
 // Quién puede y con qué avisos. Sin `todos`, solo los que están marcados para ese puesto.
 export function candidatos(db, us, lunes, p, todos) {
   const f = fechaDe(db, lunes, p.r), par = p.par && db.hermanos[quien(db, lunes, p.par)];
-  return lista(db, 'hermanos').filter((x) => esta(x) && (todos || x.asigna?.[p.rol])).map((x) => {
+  return lista(db, 'hermanos').filter((x) => esta(x) && (todos || puede(x, p.rol))).map((x) => {
     const mios = us.filter((u) => u.hermano === x.id && !(u.lunes === lunes && u.p.id === p.id)), avisos = [];
     const cerca = (xs) => Math.min(Infinity, ...xs.map((u) => Math.abs(dias(u.fecha, f))));
     const choque = mios.filter((u) => u.fecha === f), otra = mios.find((u) => u.lunes === lunes && u.fecha !== f), fuera = ausente(x, f), sexo = par && par.sexo && x.sexo && par.sexo !== x.sexo && !(par.familia && sinTildes(par.familia) === sinTildes(x.familia));
-    if (!x.asigna?.[p.rol]) avisos.push('No está marcado para esto');
+    if (!puede(x, p.rol)) avisos.push('No está marcado para esto');
     if (fuera) avisos.push('Va a estar fuera');
-    if (choque.length) avisos.push(`Ya tiene: ${choque.map((u) => u.p.parte?.t ?? u.p.etiqueta).join(', ')}`);
+    const cambia = AREAS[p.s] && choque.find((u) => u.p.s === p.s);
+    if (cambia) avisos.push(`Ya está en ${cambia.p.etiqueta}: se intercambian`);
+    else if (choque.length) avisos.push(`Ya tiene: ${choque.map((u) => u.p.parte?.t ?? u.p.etiqueta).join(', ')}`);
     if (sexo) avisos.push('Es de otro sexo y no son familia');
-    if (!choque.length && otra) avisos.push('Tiene otra asignación esta semana');
+    if (!choque.length && otra && !AREAS[p.s] && !AREAS[otra.p.s]) avisos.push('Tiene otra asignación esta semana');
     const deRol = mios.filter((u) => u.p.rol === p.rol);
-    return { x, avisos, fuera: !!fuera, choque, sexo: !!sexo, ultima: deRol.map((u) => u.fecha).filter((y) => y <= f).sort().at(-1) ?? null, puntos: Math.min(cerca(deRol), 365) + Math.min(cerca(mios), 60) / 2 };
+    // En los turnos cuenta el reparto parejo del mes: cuántas veces lleva, si sirvió en la reunión anterior y si repite puesto.
+    const delMes = AREAS[p.s] && mios.filter((u) => u.p.s === p.s && u.fecha.slice(0, 7) === f.slice(0, 7)), previa = AREAS[p.s] && mios.some((u) => u.p.s === p.s && Math.abs(dias(u.fecha, f)) <= 4);
+    const parejo = delMes && 1000 - delMes.length * 10 - (previa ? 6 : 0) - delMes.filter((u) => u.p.rol === p.rol).length * 3 + Math.min(cerca(deRol), 365) / 100;
+    return { x, avisos, cambia, fuera: !!fuera, choque, sexo: !!sexo, ultima: deRol.map((u) => u.fecha).filter((y) => y <= f).sort().at(-1) ?? null, puntos: parejo || Math.min(cerca(deRol), 365) + Math.min(cerca(mios), 60) / 2 };
   }).sort((a, b) => (a.fuera || a.choque.length || a.sexo ? 1 : 0) - (b.fuera || b.choque.length || b.sexo ? 1 : 0) || b.puntos - a.puntos || a.x.nombre.localeCompare(b.x.nombre, 'es'));
 }
 export const avisosDe = (db, us, lunes, p, id) => candidatos(db, us, lunes, p, true).find((c) => c.x.id === id)?.avisos.filter((a) => a !== 'Tiene otra asignación esta semana') ?? [];
 
 // Llena lo vacío: primero los puestos con menos gente disponible, y en cada uno a quien lleva más tiempo sin hacerlo.
-export function repartir(db, lunes, r) {
+export function repartir(db, lunes, r, area) {
   const us = usos(db), f = fechaDe(db, lunes, r), nuevos = [], temp = { ...db, asignados: { ...db.asignados } };
-  const vacios = puestos(db, lunes, r).filter((p) => !p.manual && !p.opcional && !lleno(db, lunes, p)).map((p) => [p, lista(db, 'hermanos').filter((x) => esta(x) && x.asigna?.[p.rol]).length]).sort((a, b) => a[1] - b[1]);
+  const vacios = puestos(db, lunes, r, area).filter((p) => !p.manual && !p.opcional && !lleno(db, lunes, p)).map((p) => [p, lista(db, 'hermanos').filter((x) => esta(x) && puede(x, p.rol)).length]).sort((a, b) => a[1] - b[1]);
   let sin = 0;
   for (const [p] of vacios) {
     const cs = candidatos(temp, us, lunes, p).filter((c) => !c.fuera && !c.sexo);
     // A un estudiante solo se le escoge si después queda alguien libre para ser su ayudante.
     const conPareja = (y) => !p.par || quien(temp, lunes, p.par) || candidatos({ ...temp, asignados: { ...temp.asignados, [`${lunes}|${p.id}`]: { hermano: y.x.id } } }, [...us, { hermano: y.x.id, lunes, fecha: f, p }], lunes, vacios.find(([q]) => q.id === p.par)?.[0] ?? p).some((z) => z.x.id !== y.x.id && !z.fuera && !z.sexo && !z.choque.length);
-    const libres = cs.filter((y) => !y.choque.length), c = libres.find(conPareja) ?? libres[0] ?? (orar(p.rol) ? cs.find((y) => y.choque.every((u) => !orar(u.p.rol) && u.p.s !== 'turnos')) : null);
+    const libres = cs.filter((y) => !y.choque.length), c = libres.find(conPareja) ?? libres[0] ?? (orar(p.rol) ? cs.find((y) => y.choque.every((u) => !orar(u.p.rol) && !AREAS[u.p.s])) : p.rol === 'salon' ? cs.find((y) => y.choque.every((u) => !AREAS[u.p.s])) : null);
     if (!c) { sin++; continue; }
-    const a = { id: `${lunes}|${p.id}`, lunes, puesto: p.id, hermano: c.x.id };
+    const a = { id: `${lunes}|${p.id}`, lunes, puesto: p.id, hermano: c.x.id, auto: true };
     nuevos.push(a); temp.asignados[a.id] = a; us.push({ hermano: c.x.id, lunes, fecha: f, p });
   }
   return { nuevos, sin };
