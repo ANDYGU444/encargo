@@ -1,0 +1,5 @@
+# Datos reales: nunca van en este repositorio público
+*.encargo.json
+datos.json
+*.xlsx
+*.csv

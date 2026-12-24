@@ -1,11 +1,31 @@
 // Datos inventados. Las figuras no siguen calles reales ni corresponden a ninguna congregación.
-import { vacia, hoy, sumar } from './datos.js';
+import { vacia, hoy, sumar, inicioAnoServicio } from './datos.js';
+import * as R from './programa.js';
 
 export function datosDemo() {
   const db = vacia(), h = hoy(), pon = (c, r) => { db[c][r.id] = { ...r, mod: 1, por: 'Prueba' }; };
   db.ajustes.general.congregacion = 'Congregación de prueba';
   ['Ana Ejemplo', 'Bruno Ejemplo', 'Carla Ejemplo', 'Darío Ejemplo', 'Elena Ejemplo', 'Fabio Ejemplo', 'Gloria Ejemplo', 'Hugo Ejemplo']
     .forEach((nombre, i) => pon('hermanos', { id: `h${i}`, nombre, grupo: `Grupo ${1 + (i % 3)}`, activo: i !== 7, notas: '' }));
+  // Publicadores con lo que cada uno puede hacer. Todos los nombres son inventados.
+  const VAR = ['Bruno', 'Darío', 'Fabio', 'Hugo', 'Iván', 'Joel', 'Lucas', 'Mario', 'Nico', 'Óscar', 'Pablo', 'Raúl', 'Saúl', 'Tomás', 'Víctor', 'Walter', 'Yair', 'Zeno'], MUJ = ['Ana', 'Carla', 'Elena', 'Gloria', 'Inés', 'Julia', 'Lidia', 'Marta', 'Nora', 'Olga', 'Rosa', 'Sara'];
+  let k = 8;
+  [...VAR.map((n, i) => [n, 'h', i < 7 ? 'anciano' : i < 12 ? 'siervo' : 'publicador']), ...MUJ.map((n) => [n, 'm', 'publicador'])].forEach(([n, sexo, privilegio], i) => {
+    const nombre = `${n} Ejemplo`, ya = Object.values(db.hermanos).find((x) => x.nombre === nombre), id = ya?.id ?? `h${k++}`, x = { id, nombre, grupo: `Grupo ${1 + (i % 3)}`, activo: false, notas: '', ...ya, sexo, privilegio };
+    pon('hermanos', { ...x, papel: i < 3 ? 'sup' : i < 6 ? 'aux' : '', precursor: { 5: 'regular', 19: 'regular', 22: 'regular', 25: 'auxiliar' }[i] ?? '', asigna: Object.fromEntries(R.USUAL(x).map((r) => [r, true])), ...(sexo === 'h' && i < 7 ? { discursos: `${i + 1}, ${i + 9}` } : {}), ...(i === 8 ? { ausencias: [{ id: 'a1', desde: h, hasta: sumar(h, 20), x: 'Viaje' }] } : {}) });
+  });
+  for (let i = 1; i <= 18; i++) pon('discursos', { id: `n${i}`, numero: String(i), titulo: `Tema de ejemplo número ${i}` });
+  [['Alan Visita', 'Norte de ejemplo', '3, 11'], ['Beto Visita', 'Sur de ejemplo', '6, 14, 15'], ['Ciro Visita', 'Norte de ejemplo', '8, 17']].forEach(([nombre, congregacion, discursos], i) => pon('visitantes', { id: `v${i}`, nombre, congregacion, telefono: '', discursos }));
+  // Las semanas pasadas y la que sigue se llenan con el mismo reparto automático de la app.
+  const lun = R.lunesDe(h), anc = Object.values(db.hermanos).filter((x) => x.privilegio === 'anciano');
+  for (let i = -8; i <= 4; i++) {
+    const l = sumar(lun, 7 * i), v = db.visitantes[`v${(i + 9) % 3}`], loc = i % 2 === 0;
+    pon('finde', { ...R.finde(db, l), visitante: loc ? '' : v.nombre, congregacion: loc ? '' : v.congregacion, numero: String(i + 9), titulo: `Tema de ejemplo número ${i + 9}`, confirmado: i < 2 });
+    if (loc) pon('asignados', { id: `${l}|f.orador`, lunes: l, puesto: 'f.orador', hermano: anc[((i + 8) / 2) % 7].id });
+    if (i < 2) for (const r of ['v', 'f']) R.repartir(db, l, r).nuevos.forEach((a, n) => { if (i < 1 || n % 5 !== 4) pon('asignados', a); });
+  }
+  const ini = inicioAnoServicio(h).slice(0, 7), ult = R.mesAnterior(h);
+  Object.values(db.hermanos).forEach((x, i) => { for (let m = ini; m <= ult; m = R.otroMes(m, 1)) if (m !== ult || i % 4) pon('informes', { id: `${x.id}|${m}`, hermano: x.id, mes: m, participo: true, cursos: i % 3, auxiliar: false, horas: x.precursor ? (x.precursor === 'regular' ? 50 : 30) + (i % 5) : 0, notas: '' }); });
   // Cuadrícula deformada: vecinos que comparten límites.
   const LA = 9.9362, LO = -84.1105, P = (f, c) => [+(LA - f * 0.0046 + Math.sin(c * 1.7 + f) * 0.0007).toFixed(6), +(LO + c * 0.0056 + Math.cos(f * 2.1 + c) * 0.0008).toFixed(6)];
   const T = [

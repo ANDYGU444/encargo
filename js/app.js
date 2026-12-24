@@ -7,17 +7,22 @@ import { datosDemo } from './demo.js';
 import { direccionDe } from './lugares.js';
 import { urlCalle, urlCalleDentro } from './google.js';
 import { hoja } from './imprimir.js';
+import { crear as crearReuniones } from './reuniones.js';
+import { crear as crearPublicadores } from './publicadores.js';
 
 const raiz = document.getElementById('app');
 const MIN = 12;
 const ESTADO = { libre: 'Libre', entregado: 'Entregado', vencido: 'Vencido' };
 const LUGAR = { 'no-visitar': 'No visitar', 'no-pasar': 'No pasar', nota: 'Nota', lugar: 'Solo ubicar' };
 const CLASE = ['Casa', 'Apartamento', 'Edificio', 'Condominio', 'Negocio', 'Restaurante', 'Hotel', 'Escuela', 'Parque', 'Finca', 'Otro'];
-const SECCIONES = [['panel', 'Panel'], ['territorios', 'Territorios'], ['entregas', 'Entregas'], ['direcciones', 'Direcciones'], ['hermanos', 'Hermanos']];
+// Menú: [sección, nombre, nombre de su primera pantalla, subsecciones]
+const SECCIONES = [['panel', 'Panel'], ['territorios', 'Territorios', 'Mapa y lista', [['entregas', 'Entregas'], ['direcciones', 'Direcciones'], ['hermanos', 'Hermanos']]],
+  ['admin', 'Administración', 'La semana', [['vida', 'Entre semana'], ['finde', 'Fin de semana'], ['publicadores', 'Publicadores'], ['informes', 'Informes']]], ['ajustes', 'Ajustes']];
+const DENTRO = { t: 'territorios', imprimir: 'territorios', p: 'publicadores' };
 const filtros = { t: { q: '', estado: '', color: 'tipo', ocultos: new Set(), cerrados: new Set() }, e: { ver: 'abiertas', q: '' }, d: { q: '', estado: '' }, periodo: 'servicio', panel: '' };
 const ver = { direcciones: true, dibujos: true, vecinos: true, sombra: true };
 const TIEMPO = [[183, '#1f8a5b', 'Menos de 6 meses'], [365, '#b07a00', '6 a 12 meses'], [Infinity, '#d1401f', 'Más de un año o nunca']];
-let ocupado = false, pendiente = false, vistaMapa = null, vista;
+let callando = false, ocupado = false, pendiente = false, vistaMapa = null, vista;
 
 const db = () => S.db;
 const tipo = (t) => (db().tipos[t.tipo]?.del ? null : db().tipos[t.tipo]) ?? { nombre: 'Sin tipo', color: '#6b7075' };
@@ -45,7 +50,7 @@ async function entrada() {
     }, campos.map(campo), error, b, volver && boton('Volver', volver, 'texto ancho'));
   };
   const probar = boton('Ver con datos de prueba', () => { A.demo(datosDemo()); iniciar(); }, 'texto ancho');
-  const inicio = () => poner(h('p', null, 'Territorios, entregas y direcciones en un solo lugar, cifrados con tu contraseña.'),
+  const inicio = () => poner(h('p', null, 'Territorios, reuniones, publicadores e informes en un solo lugar, cifrados con tu contraseña.'),
     boton('Empezar de cero', nuevo, 'primario ancho'), boton('Entrar a unos datos que ya existen', unirme, 'ancho'), probar);
   const nuevo = () => poner(h('p', null, 'Esta contraseña cifra todo. Nadie puede recuperarla: guárdala en un lugar seguro.'), formulario([
     { n: 'persona', l: 'Tu nombre', req: 1, ayuda: 'Para saber quién hizo cada cambio.' },
@@ -70,36 +75,54 @@ async function entrada() {
 // ================= Marco =================
 let zona, botonSync;
 function iniciar() {
-  const nav = () => SECCIONES.map(([id, t]) => h('a', { href: `#${id}`, 'data-nav': id }, icono(id), h('span', null, t)));
+  const enlace = ([id, t]) => h('a', { href: `#${id}`, 'data-nav': id }, h('span', null, t));
+  const lateral = SECCIONES.map(([id, t, , subs]) => {
+    const a = h('a', { href: `#${id}`, 'data-nav': id }, icono(id), h('span', null, t));
+    if (!subs) return a;
+    const b = h('button', { type: 'button', 'aria-label': `Desplegar ${t}`, 'aria-expanded': 'false', onclick: () => abrirRama(id, b.getAttribute('aria-expanded') !== 'true') }, icono('abajo'));
+    return h('div', { class: 'rama', 'data-rama': id }, a, b, h('div', { class: 'sub', hidden: true }, subs.map(enlace)));
+  });
+  const inferior = SECCIONES.map(([id, t, uno, subs]) => (subs ? h('details', { 'data-rama': id, name: 'abajo' }, h('summary', null, icono(id), h('span', null, t)), h('div', { onclick: (e) => { e.currentTarget.parentElement.open = false; } }, [[id, uno], ...subs].map(enlace))) : h('a', { href: `#${id}`, 'data-nav': id }, icono(id), h('span', null, t))));
   zona = h('main', { id: 'zona', tabindex: '-1' });
   botonSync = h('button', { type: 'button', class: 'sync', onclick: tocarSync });
   raiz.className = 'marco';
   raiz.replaceChildren(
     h('aside', null, h('a', { class: 'logo', href: '#panel' }, h('img', { src: 'icons/icono.svg', alt: '', width: 34, height: 34 }), 'Encargo'),
-      h('nav', { 'aria-label': 'Secciones' }, nav(), h('a', { href: '#ajustes', 'data-nav': 'ajustes' }, icono('ajustes'), h('span', null, 'Ajustes'))), firma()),
+      h('nav', { 'aria-label': 'Secciones' }, lateral), firma()),
     h('div', { class: 'columna' },
       h('header', { class: 'barra' }, h('a', { class: 'logo', href: '#panel' }, h('img', { src: 'icons/icono.svg', alt: '', width: 28, height: 28 }), 'Encargo'), botonSync, h('span', { class: 'sep' }),
-        h('a', { class: 'btn icono solo-movil', href: '#ajustes', 'aria-label': 'Ajustes', title: 'Ajustes' }, icono('ajustes')),
         soloIcono('candado', S.modo === 'demo' ? 'Salir de la prueba' : 'Bloquear', A.bloquear)),
       zona),
-    h('nav', { class: 'abajo', 'aria-label': 'Secciones' }, nav()));
+    h('nav', { class: 'abajo', 'aria-label': 'Secciones' }, inferior));
+  addEventListener('pointerdown', (e) => document.querySelectorAll('.abajo details[open], .mostrar[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
   M.pref.fondo = M.esFondo(S.cfg.fondo) ? S.cfg.fondo : 'hibrido'; M.pref.pedirLlave = formGoogle; M.pref.verCalle = verCalle; M.pref.alCambiar = (fondo) => A.guardarCfg({ fondo });
   A.alCambiar((q) => { pintarSync(); if (q !== 'sync') pintar(); });
   addEventListener('hashchange', () => { ocupado = false; vistaMapa = null; pintar(); scrollTo(0, 0); });
   pintarSync(); pintar();
   if (S.modo === 'real') { A.sincronizar(); vigilar(); }
 }
+function abrirRama(id, si) {
+  document.querySelectorAll('aside .rama').forEach((r) => { const ab = r.dataset.rama === id && si; r.querySelector('.sub').hidden = !ab; r.querySelector('button').setAttribute('aria-expanded', ab); });
+}
+let rama = null;
 function pintar() {
+  if (callando) return;
   M.pref.llave = db().ajustes.google?.llave ?? '';
   if (ocupado) { pendiente = true; return; }
   pendiente = false;
-  const [r, id] = (location.hash.slice(1) || 'panel').split('/');
-  vista = r === 't' || r === 'imprimir' ? 'territorios' : r;
+  const [r, id, mas] = (location.hash.slice(1) || 'panel').split('/');
+  vista = r === 'hoja' ? (id === 'f' ? 'finde' : 'vida') : DENTRO[r] ?? (VISTAS[r] ? r : 'panel');
   const act = document.activeElement, foco = act?.id === 'buscar' ? act.selectionStart : null;
-  zona.replaceChildren(...[(VISTAS[r] ?? VISTAS.panel)(id)].flat().filter(Boolean));
+  zona.replaceChildren(...[(VISTAS[r] ?? VISTAS.panel)(id, mas)].flat(Infinity).filter(Boolean));
   if (foco != null) { const b = document.getElementById('buscar'); b?.focus(); b?.setSelectionRange(foco, foco); }
   document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === vista ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const nueva = SECCIONES.find(([s, , , subs]) => s === vista || subs?.some(([x]) => x === vista))?.[0];
+  document.querySelectorAll('[data-rama]').forEach((x) => x.classList.toggle('dentro', x.dataset.rama === nueva));
+  if (nueva !== rama) { rama = nueva; abrirRama(rama, true); }
 }
+// Guarda sin volver a dibujar la pantalla, para no quitarle el teclado a quien está escribiendo.
+const callado = (f) => { callando = true; try { intentar(f); } finally { callando = false; } };
+const cuidar = (el) => { el.addEventListener('focusin', () => { ocupado = true; }); el.addEventListener('focusout', () => setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) soltar(); }, 250)); return el; };
 const soltar = () => { ocupado = false; if (pendiente) pintar(); };
 
 function pintarSync() {
@@ -148,7 +171,8 @@ function verCalle(lat, lng) {
 // ================= Panel =================
 function panel() {
   const ix = Object.values(D.indice(db())).sort((a, b) => D.porNumero(a.t, b.t));
-  if (!ix.length) return [cabecera('Panel'), vacio('Todavía no hay territorios. Crea el primero y dibuja su límite en el mapa.', boton('Crear territorio', () => formTerritorio(), 'primario', 'mas'))];
+  const reuniones = R.enPanel();
+  if (!ix.length) return [cabecera('Panel'), reuniones, vacio('Todavía no hay territorios. Crea el primero y dibuja su límite en el mapa.', boton('Crear territorio', () => formTerritorio(), 'primario', 'mas'))];
   const cuenta = (e) => ix.filter((x) => x.estado === e).length;
   const conMapa = ix.filter((x) => x.t.limite?.length > 2);
   const el = h('div', { class: 'mapa maestro', role: 'region', 'aria-label': 'Mapa de todos los territorios' });
@@ -185,7 +209,7 @@ function panel() {
         h('div', { class: 'avance' }, h('div', null, h('b', null, `${trabajados} de ${cuentan.length}`), ' trabajados'),
           elegir(filtros, 'periodo', 'Periodo', [['servicio', 'en este año de servicio'], ['6', 'en los últimos 6 meses'], ['12', 'en los últimos 12 meses']], pintar),
           h('progress', { max: cuentan.length || 1, value: trabajados, 'aria-label': 'Territorios trabajados' }))),
-      h('div', { class: 'pendientes' },
+      h('div', { class: 'pendientes' }, reuniones,
         bloque('Vencidos', venc, (x) => fila(x, `${nombre(x.abiertas[0].hermano)}, venció hace ${plural(D.dias(x.vence), 'día', 'días')}`, boton('Copiar aviso', () => aviso(x))), 'Nadie tiene territorios vencidos.'),
         pronto.length > 0 && bloque('Vencen pronto', pronto, (x) => fila(x, `${nombre(x.abiertas[0].hermano)}, vence el ${fecha(x.vence)}`, boton('Copiar aviso', () => aviso(x))), ''),
         bloque('Toca trabajar', libres, (x) => fila(x, hace(x.sinTrabajar), boton('Entregar', () => formEntregar(x.t.id))), 'Todos los territorios están entregados.')))];
@@ -359,7 +383,7 @@ const filaHistorial = (a, conT) => h('li', null, h('button', { type: 'button', c
   h('span', null, h('b', null, nombre(a.hermano)), h('small', null, `${fecha(a.entregado)} a ${a.devuelto ? fecha(a.devuelto) : 'hoy'}${a.notas ? `. ${a.notas}` : ''}`)), h('span', { class: 'dato' }, !a.devuelto ? 'En uso' : a.trabajado ? 'Trabajado' : 'Sin terminar')));
 
 // ================= Entregas =================
-const activos = (incluye) => D.lista(db(), 'hermanos').filter((x) => x.activo || x.id === incluye).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const activos = (incluye) => D.lista(db(), 'hermanos').filter((x) => (x.activo && !x.estado) || x.id === incluye).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 async function formEntregar(id) {
   const libres = Object.values(D.indice(db())).filter((x) => !x.abiertas.length).sort((a, b) => b.sinTrabajar - a.sinTrabajar || D.porNumero(a.t, b.t));
   if (!libres.length) return tostada('No hay territorios libres.', true);
@@ -453,7 +477,7 @@ function direcciones() {
 async function formHermano(p) {
   await ventana({
     titulo: p ? 'Editar hermano' : 'Agregar hermano', ok: p ? 'Guardar' : 'Agregar',
-    campos: [{ n: 'nombre', l: 'Nombre', v: p?.nombre, req: 1 }, { n: 'grupo', l: 'Grupo', v: p?.grupo, ej: 'Grupo 1' }, { n: 'activo', l: 'Puede recibir territorios', t: 'check', v: p?.activo ?? true }, { n: 'notas', l: 'Notas', v: p?.notas }],
+    campos: [p && { t: 'accion', l: 'Abrir su ficha completa', ayuda: 'Datos, asignaciones, informes e historial.', hacer: (f) => { f.closest('dialog').close(); ir(`p/${p.id}`); } }, { n: 'nombre', l: 'Nombre', v: p?.nombre, req: 1 }, { n: 'grupo', l: 'Grupo', v: p?.grupo, ej: 'Grupo 1' }, { n: 'activo', l: 'Puede recibir territorios', t: 'check', v: p?.activo ?? true }, { n: 'notas', l: 'Notas', v: p?.notas }],
     extra: p && { texto: 'Eliminar', hacer: async () => {
       if (D.lista(db(), 'asignaciones').some((a) => a.hermano === p.id && !a.devuelto)) return tostada(`${p.nombre} todavía tiene un territorio. Devuélvelo primero.`, true);
       if (await confirmar(`Eliminar a ${p.nombre}`, 'En el historial aparecerá como "Hermano eliminado". Si solo dejó de recibir territorios, mejor desmárcalo.', 'Eliminar')) await A.borrar([['hermanos', p.id]]);
@@ -495,6 +519,7 @@ function ajustes() {
   const subir = () => { const i = h('input', { type: 'file', accept: '.json', onchange: () => ventana({ titulo: 'Restaurar copia', intro: 'Se une con lo que hay ahora: en cada dato queda el cambio más reciente.', ok: 'Restaurar', campos: [{ n: 'c', l: 'Contraseña de la copia', t: 'password', req: 1 }], hacer: async (v) => { let s; try { s = JSON.parse(await i.files[0].text()); } catch { throw new Error('Este archivo no es una copia válida de Encargo.'); } tostada(await A.restaurar(s, v.c) ? 'Copia restaurada' : 'La copia no tenía nada más reciente.'); } }) }); i.click(); };
   return [cabecera('Ajustes'), h('div', { class: 'ajustes' },
     bloque('Congregación', h('p', null, `${g.congregacion || 'Sin nombre'}. Los territorios se devuelven en ${plural(g.diasLimite, 'día', 'días')}.`), boton('Cambiar', cambiarG)),
+    R.enAjustes(bloque),
     bloque('Google Maps', h('p', null, M.pref.llave ? 'Con llave: los mapas de Google y la vista de calle se abren dentro de la app.' : 'Opcional. Ya puedes usar el satélite sin llave.'), boton(M.pref.llave ? 'Cambiar llave' : 'Poner llave', formGoogle)),
     bloque('Tipos de territorio', h('div', { class: 'tipos' }, D.lista(db(), 'tipos').map((t) => h('button', { type: 'button', class: 'btn', onclick: () => formTipo(t) }, h('i', { style: { '--c': t.color } }), t.nombre)), boton('Nuevo', () => formTipo(), '', 'mas'))),
     real ? [
@@ -512,7 +537,9 @@ function ajustes() {
     ] : bloque('Datos de prueba', h('p', null, 'Aquí puedes tocar todo sin miedo: nada se guarda. Para usar datos de verdad, sal y crea una contraseña.'), boton('Salir de la prueba', A.bloquear))), firma()];
 }
 
-const VISTAS = { imprimir: (id) => hoja({ id, S, A, D, tipo, nombre, LUGAR }), panel, territorios, t: territorio, entregas, direcciones, hermanos, ajustes };
+const K = { db, ir, cabecera, buscador, elegir, vacio, coincide, intentar, pintar, callado, cuidar };
+const R = crearReuniones(K), Pu = crearPublicadores(K, R);
+const VISTAS = { imprimir: (id) => hoja({ id, S, A, D, tipo, nombre, LUGAR }), panel, territorios, t: territorio, entregas, direcciones, hermanos, ajustes, admin: R.admin, vida: R.vida, finde: R.finde, hoja: R.hoja, publicadores: Pu.publicadores, p: Pu.ficha, informes: Pu.informes };
 
 entrada().catch((e) => { raiz.textContent = `No se pudo abrir Encargo: ${e.message}`; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
