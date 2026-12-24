@@ -122,7 +122,8 @@ function pintar() {
 }
 // Guarda sin volver a dibujar la pantalla, para no quitarle el teclado a quien está escribiendo.
 const callado = (f) => { callando = true; try { intentar(f); } finally { callando = false; } };
-const cuidar = (el) => { el.addEventListener('focusin', () => { ocupado = true; }); el.addEventListener('focusout', () => setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) soltar(); }, 250)); return el; };
+const CAMPO = 'input, select, textarea';
+const cuidar = (el) => { el.addEventListener('focusin', (e) => { ocupado = e.target.matches(CAMPO); }); el.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (el.isConnected && !(el.contains(a) && a.matches(CAMPO)) && !document.querySelector('dialog[open]')) soltar(); }, 250)); return el; };
 const soltar = () => { ocupado = false; if (pendiente) pintar(); };
 
 function pintarSync() {
@@ -537,7 +538,7 @@ function ajustes() {
     ] : bloque('Datos de prueba', h('p', null, 'Aquí puedes tocar todo sin miedo: nada se guarda. Para usar datos de verdad, sal y crea una contraseña.'), boton('Salir de la prueba', A.bloquear))), firma()];
 }
 
-const K = { db, ir, cabecera, buscador, elegir, vacio, coincide, intentar, pintar, callado, cuidar };
+const K = { db, ir, cabecera, buscador, elegir, vacio, coincide, intentar, pintar, callado, cuidar, soltar: () => { ocupado = false; } };
 const R = crearReuniones(K), Pu = crearPublicadores(K, R);
 const VISTAS = { imprimir: (id) => hoja({ id, S, A, D, tipo, nombre, LUGAR }), panel, territorios, t: territorio, entregas, direcciones, hermanos, ajustes, admin: R.admin, vida: R.vida, finde: R.finde, hoja: R.hoja, publicadores: Pu.publicadores, p: Pu.ficha, informes: Pu.informes };
 

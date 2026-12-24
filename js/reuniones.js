@@ -15,7 +15,7 @@ export function crear(K) {
   const valor = (l, p) => (p.id === 'f.orador' ? orador(l) : nombre(P.quien(db(), l, p.id)));
   const guardarA = (l, puesto, hermano) => { const id = `${l}|${puesto}`; return hermano ? A.guardar('asignados', { id, lunes: l, puesto, hermano }) : A.borrar([['asignados', id]]); };
   const copiar = (t, bien) => K.intentar(() => navigator.clipboard.writeText(t).catch(() => { throw new Error('El navegador no dejó copiar.'); }), bien);
-  const hora = (r) => P.ajustesR(db())[r === 'v' ? 'horaV' : 'horaF'];
+  const hora = (l, r) => P.cuando(db(), l, r).hora;
 
   // ---- Elegir a una persona ----
   function elegirPersona(l, p) {
@@ -74,15 +74,29 @@ export function crear(K) {
     return h('button', { type: 'button', class: `casilla ${v ? '' : p.opcional ? 'libre' : 'falta'}`, onclick: () => tocar(l, p) }, h('small', null, p.etiqueta), h('b', null, v || (p.opcional ? 'Opcional' : 'Elegir')),
       f && f.visitante && h('small', null, f.congregacion), av.length > 0 && h('small', { class: 'ojo' }, icono('aviso'), av.join('. ')));
   }
-  const cambiarParte = (l, s, parte) => ventana({
-    titulo: parte ? 'Editar parte' : 'Agregar parte',
-    campos: [{ n: 't', l: 'Título', v: parte?.t, req: 1 }, { n: 'm', l: 'Minutos', t: 'number', v: parte?.m || 5, min: 1, max: 60, req: 1 }, { n: 'k', l: 'Cómo se presenta', t: 'select', v: parte?.k, op: P.CLASES[s] }],
-    extra: parte && { texto: 'Quitar parte', hacer: async () => { const w = P.semana(db(), l); await A.guardar('semanas', { ...w, partes: w.partes.filter((x) => x.id !== parte.id) }); await A.borrar(D.lista(db(), 'asignados').filter((a) => a.lunes === l && a.puesto.startsWith(`v.${parte.id}.`)).map((a) => ['asignados', a.id])); } },
-    hacer: (v) => {
-      const w = P.semana(db(), l), x = { id: parte?.id ?? A.nuevoId().slice(0, 8), s, t: v.t, m: +v.m, k: v.k }, orden = Object.keys(P.SECCION);
-      return A.guardar('semanas', { ...w, partes: (parte ? w.partes.map((y) => (y.id === x.id ? x : y)) : [...w.partes, x]).sort((a, b) => orden.indexOf(a.s) - orden.indexOf(b.s)) });
-    },
-  });
+  const quitarParte = async (l, x) => { const w = P.semana(db(), l); await A.guardar('semanas', { ...w, partes: w.partes.filter((y) => y.id !== x.id) }); await A.borrar(D.lista(db(), 'asignados').filter((a) => a.lunes === l && a.puesto.startsWith(`v.${x.id}.`)).map((a) => ['asignados', a.id])); };
+  const cambiarParte = (l, x) => {
+    const suyas = P.semana(db(), l).partes.filter((y) => y.s === x.s), n0 = P.semana(db(), l).partes.indexOf(suyas[0]) + 1;
+    return ventana({
+      titulo: P.titulo(x), campos: [{ n: 'k', l: 'Quién la presenta', t: 'select', v: x.k, op: P.CLASES[x.s] }, { n: 'pos', l: 'Número que lleva', t: 'select', v: String(suyas.findIndex((y) => y.id === x.id)), op: suyas.map((_, i) => [String(i), String(n0 + i)]) }],
+      extra: { texto: 'Quitar esta parte', hacer: () => quitarParte(l, x) },
+      hacer: (v) => { const w = P.semana(db(), l), otras = w.partes.filter((y) => y.s === x.s && y.id !== x.id); otras.splice(+v.pos, 0, { ...w.partes.find((y) => y.id === x.id), k: v.k }); return A.guardar('semanas', { ...w, partes: Object.keys(P.SECCION).flatMap((s) => (s === x.s ? otras : w.partes.filter((y) => y.s === s))) }); },
+    });
+  };
+  async function agregarParte(l, s) { // en Nuestra vida cristiana entra antes del estudio bíblico, que siempre queda de último
+    const w = P.semana(db(), l), x = { id: A.nuevoId().slice(0, 8), s, t: '', ...(s === 'vida' ? { m: 5, k: 'parte' } : { m: 3, k: 'demo' }) }, est = s === 'vida' ? w.partes.findIndex((y) => y.k === 'estudio') : -1, i = est >= 0 ? est : w.partes.findLastIndex((y) => y.s === s) + 1 || w.partes.length;
+    K.soltar(); await A.guardar('semanas', { ...w, partes: w.partes.toSpliced(i, 0, x) }); document.getElementById(`parte-${x.id}`)?.focus();
+  }
+  // Renglones que se escriben o se pegan ahí mismo y se guardan solos.
+  const callarSemana = (l, f) => K.callado(() => A.guardar('semanas', { ...P.semana(db(), l), ...f(P.semana(db(), l)) }));
+  const renglon = (etiqueta, v, ej, guardar, id) => { const e = h('textarea', { id, rows: '1', class: 'renglon', 'aria-label': etiqueta, placeholder: ej, value: v, onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); e.blur(); } }, onchange: () => { e.value = guardar(e.value); } }); return e; };
+  const cancion = (l, i, t) => h('label', { class: 'cancion' }, h('span', null, t), renglon(t, P.semana(db(), l).canciones[i], 'Número y título', (x) => { const c = P.conTitulo(db(), P.leerCancion(x)); callarSemana(l, (w) => ({ canciones: w.canciones.map((y, j) => (j === i ? c : y)) })); return c; }));
+  function temaParte(l, x, n) {
+    const min = h('input', { type: 'number', min: '1', max: '60', value: String(x.m), 'aria-label': `Minutos de la parte ${n}`, onchange: () => poner({ m: Math.max(1, +min.value || 1) }) });
+    const poner = (v) => callarSemana(l, (w) => ({ partes: w.partes.map((y) => (y.id === x.id ? { ...y, ...v } : y)) }));
+    return h('div', { class: 'temaparte' }, h('b', null, `${n}.`), renglon(`Tema de la parte ${n}`, x.t, { tesoros: 'Título del discurso', demo: 'Título de la asignación', discursoE: 'Título de la asignación' }[x.k] ?? 'Título de la parte', (y) => { const r = P.leerTema(y); if (r.m) min.value = r.m; poner({ t: r.t, ...(r.m ? { m: r.m } : {}) }); return r.t; }, `parte-${x.id}`), h('label', { class: 'min' }, min, 'min'), x.s !== 'tesoros' && soloIcono('lapiz', `Opciones de la parte ${n}`, () => cambiarParte(l, P.semana(db(), l).partes.find((y) => y.id === x.id))));
+  }
+  const otroDia = (l, r) => { const R = r.toUpperCase(), c = P.cuando(db(), l, r), w = P.semana(db(), l); return ventana({ titulo: 'Otro día solo esta semana', intro: `Para la semana del ${rango(l)}. Las demás semanas no cambian.`, campos: [{ n: 'd', l: 'Día', t: 'select', v: String(c.dia), op: DIAS }, { n: 'h', l: 'Hora', t: 'time', v: c.hora, req: 1 }], extra: c.suelto && { texto: 'Volver al día normal', hacer: () => { const { [`dia${R}`]: _, [`hora${R}`]: __, ...y } = w; return A.guardar('semanas', y); } }, hacer: (v) => A.guardar('semanas', { ...w, [`dia${R}`]: +v.d, [`hora${R}`]: v.h }) }); };
   const pegar = (l) => ventana({
     titulo: 'Pegar el programa', intro: `Abre en jw.org o en la Biblioteca en línea la Guía de actividades de la semana del ${rango(l)}, copia toda la página y pégala aquí. Se llenan los títulos, los minutos y las canciones.`, ok: 'Leer y poner',
     campos: [{ n: 'x', l: 'Texto de la semana', t: 'area', req: 1 }],
@@ -126,11 +140,11 @@ export function crear(K) {
     const suelta = (s) => de(s).length > 0 && seccion(s, h('div', { class: 'casillas' }, de(s).map((p) => casilla(l, p, us))));
     if (r === 'f') return [seccion('finde', h('button', { type: 'button', class: 'tema', onclick: () => (w.tipo === 'visita' ? temaVisita(l) : elegirOrador(l)) }, h('b', null, f.titulo ? `${f.numero ? `${f.numero}. ` : ''}${f.titulo}` : 'Elegir el discurso'), h('small', null, [w.tipo === 'visita' && 'Lo da el superintendente de circuito', f.cancion && `Canción ${f.cancion}`, orador(l) && w.tipo !== 'visita' && (f.confirmado ? 'Orador confirmado' : 'Orador sin confirmar')].filter(Boolean).join(', '))),
       h('div', { class: 'casillas' }, de('finde').map((p) => casilla(l, p, us)))), suelta('turnos')];
-    return [suelta('inicio'), ...Object.keys(P.SECCION).map((s) => seccion(s, w.partes.filter((x) => x.s === s).map((x) => {
+    return [seccion('inicio', h('div', { class: 'renglones' }, h('label', { class: 'cancion' }, h('span', null, 'Lectura de la semana'), renglon('Lectura de la semana', w.lectura, 'Libro y capítulos', (x) => { const t = x.replace(/\s+/g, ' ').trim(); callarSemana(l, () => ({ lectura: t })); return t; })), cancion(l, 0, 'Canción inicial')), h('div', { class: 'casillas' }, de('inicio').map((p) => casilla(l, p, us)))), ...Object.keys(P.SECCION).map((s) => seccion(s, s === 'vida' && cancion(l, 1, 'Canción'), w.partes.filter((x) => x.s === s).map((x) => {
       const suyas = ps.filter((p) => p.parte?.id === x.id), B = suyas.filter((p) => p.sala);
-      return h('div', { class: 'parte' }, h('button', { type: 'button', class: 'tema', onclick: () => cambiarParte(l, s, x) }, h('b', null, `${w.partes.indexOf(x) + 1}. ${x.t}`), h('small', null, `${x.m} min`)),
+      return h('div', { class: 'parte' }, temaParte(l, x, w.partes.indexOf(x) + 1),
         suyas.length ? [h('div', { class: 'casillas' }, suyas.filter((p) => !p.sala).map((p) => casilla(l, p, us))), B.length > 0 && h('div', { class: 'casillas salab' }, h('small', null, 'Sala auxiliar'), B.map((p) => casilla(l, p, us)))] : h('p', { class: 'nada' }, 'Discurso de servicio del superintendente de circuito (30 min)'));
-    }), boton('Agregar parte', () => cambiarParte(l, s), 'texto', 'mas'))), suelta('fin'), suelta('turnos')];
+    }), s !== 'tesoros' && boton('Agregar parte', () => agregarParte(l, s), 'texto', 'mas'))), seccion('fin', cancion(l, 2, 'Canción final'), h('div', { class: 'casillas' }, de('fin').map((p) => casilla(l, p, us)))), suelta('turnos')];
   }
   const temaVisita = (l) => { const f = P.finde(db(), l); return ventana({ titulo: 'Discurso del superintendente', campos: [{ n: 'titulo', l: 'Título', v: f.titulo }, { n: 'cancion', l: 'Canción', t: 'number', v: f.cancion, min: 1, max: 999 }], hacer: (v) => A.guardar('finde', { ...f, ...v, numero: '' }) }); };
 
@@ -138,11 +152,10 @@ export function crear(K) {
     const e = estado(l, r), w = P.semana(db(), l), mes = P.fechaDe(db(), l, r).slice(0, 7);
     return [K.cabecera(NOMBRE[r], r === 'f' && h('a', { class: 'btn', href: '#finde' }, 'Ver la tabla'), h('a', { class: 'btn', href: `#hoja/${r}/${mes}` }, icono('imprimir'), 'Imprimir')),
       h('div', { class: 'reunion' }, listaSemanas(l, r), h('div', { class: 'editor' },
-        h('div', { class: 'encabezado' }, pasos(l, RUTA[r]), h('p', null, h('b', null, `${dia(P.fechaDe(db(), l, r))}, ${hora(r)}`), h('span', { class: `avancito ${e.clase}` }, e.texto)),
-          r === 'v' && P.hayReunion(w.tipo, 'v') && (w.lectura || w.canciones.some(Boolean)) && h('p', null, [w.lectura, w.canciones.some(Boolean) && `Canciones ${w.canciones.filter(Boolean).join(', ')}`].filter(Boolean).join('. ')),
+        h('div', { class: 'encabezado' }, pasos(l, RUTA[r]), h('p', null, h('b', null, `${dia(P.fechaDe(db(), l, r))}, ${hora(l, r)}`), h('span', { class: `avancito ${e.clase}` }, e.texto)),
           h('div', { class: 'herramientas' }, e.de > 0 && boton('Repartir lo que falta', () => opcionesLlenar(l, r), 'primario', 'varita'), r === 'v' && e.de > 0 && boton('Pegar programa', () => pegar(l), '', 'pegar'), tipoSemana(l),
-            e.de > 0 && mas(boton('Copiar para WhatsApp', () => copiar(texto(l, r), 'Programa copiado. Pégalo en el chat.')), r === 'v' && boton('Lectura y canciones', () => ventana({ titulo: 'Lectura y canciones', campos: [{ n: 'lectura', l: 'Lectura de la semana', v: w.lectura }, ...['Canción inicial', 'Canción intermedia', 'Canción final'].map((t, i) => ({ n: `c${i}`, l: t, t: 'number', v: w.canciones[i], min: 1, max: 999 }))], hacer: (v) => A.guardar('semanas', { ...P.semana(db(), l), lectura: v.lectura, canciones: [v.c0, v.c1, v.c2] }) })), boton('Vaciar asignaciones', () => vaciar(l, r), 'peligro texto')))),
-        cuerpo(l, r)))];
+            e.de > 0 && mas(boton('Copiar para WhatsApp', () => copiar(texto(l, r), 'Programa copiado. Pégalo en el chat.')), boton('Otro día solo esta semana', () => otroDia(l, r)), boton('Vaciar asignaciones', () => vaciar(l, r), 'peligro texto')))),
+        r === 'v' ? K.cuidar(h('div', { class: 'editor' }, cuerpo(l, r))) : cuerpo(l, r)))];
   }
 
   // ---- Textos para compartir ----
@@ -150,25 +163,26 @@ export function crear(K) {
     const ps = P.puestos(db(), l, r), w = P.semana(db(), l), f = P.finde(db(), l), v = (p) => valor(l, p) || '', out = [], una = (s) => ps.filter((p) => p.s === s).map((p) => [p.etiqueta, v(p)]).filter(([, x]) => x);
     if (r === 'f') out.push(['finde', [...(f.titulo ? [[f.numero ? `Discurso ${f.numero}` : 'Discurso', f.titulo]] : []), ...ps.filter((p) => p.s === 'finde').map((p) => [p.etiqueta, `${v(p)}${p.id === 'f.orador' && f.congregacion ? ` (${f.congregacion})` : ''}`]).filter(([, x]) => x)]]);
     else {
-      out.push(['inicio', una('inicio')]);
-      for (const s of Object.keys(P.SECCION)) out.push([s, w.partes.filter((x) => x.s === s).map((x) => {
+      const can = (i) => (w.canciones[i] ? [[`Canción ${w.canciones[i]}`, null]] : []);
+      out.push(['inicio', [...can(0), ...una('inicio')]]);
+      for (const s of Object.keys(P.SECCION)) out.push([s, [...(s === 'vida' ? can(1) : []), ...w.partes.filter((x) => x.s === s).map((x) => {
         const de = (b) => ps.filter((p) => p.parte?.id === x.id && !!p.sala === b).map(v).filter(Boolean).join(' / '), B = de(true);
-        return [`${w.partes.indexOf(x) + 1}. ${x.t} (${x.m} min)`, w.tipo === 'visita' && x.k === 'estudio' ? 'Superintendente de circuito' : de(false) + (B ? `. Sala auxiliar: ${B}` : '')];
-      })]);
-      out.push(['fin', una('fin')]);
+        return [`${w.partes.indexOf(x) + 1}. ${P.titulo(x)} (${x.m} min)`, w.tipo === 'visita' && x.k === 'estudio' ? 'Superintendente de circuito' : de(false) + (B ? `. Sala auxiliar: ${B}` : '')];
+      })]]);
+      out.push(['fin', [...can(2), ...una('fin')]]);
     }
     if (turnos) out.push(['turnos', Object.entries(ps.filter((p) => p.s === 'turnos').reduce((g, p) => { if (v(p)) (g[P.ROLES[p.rol][0]] ??= []).push(v(p)); return g; }, {})).map(([k, xs]) => [k, xs.join(', ')])]);
     return out.filter(([, xs]) => xs.length);
   }
-  const texto = (l, r) => [`*Reunión ${r === 'v' ? 'de entre semana' : 'del fin de semana'}*`, `${dia(P.fechaDe(db(), l, r))}, ${hora(r)}`, ...lineas(l, r).flatMap(([s, xs]) => ['', `*${TITULO_S[s]}*`, ...xs.map(([a, b]) => `${a}: ${b || 'por asignar'}`)])].join('\n');
-  const aviso = (u) => `Hola, ${nombre(u.hermano).split(' ')[0]}. Tienes esta asignación el ${eldia(u.fecha)} a las ${hora(u.p.r)}: ${u.p.parte ? `${u.p.parte.t} (${u.p.parte.m} min), como ${u.p.etiqueta.toLowerCase()}${u.p.sala ? ', en la sala auxiliar' : ''}` : u.p.etiqueta.toLowerCase()}${u.p.par && P.quien(db(), u.lunes, u.p.par) ? `, con ${nombre(P.quien(db(), u.lunes, u.p.par))}` : ''}. ¿Me confirmas si puedes? Gracias.`;
+  const texto = (l, r) => [`*Reunión ${r === 'v' ? 'de entre semana' : 'del fin de semana'}*`, `${dia(P.fechaDe(db(), l, r))}, ${hora(l, r)}`, ...(r === 'v' && P.semana(db(), l).lectura ? [P.semana(db(), l).lectura] : []), ...lineas(l, r).flatMap(([s, xs]) => ['', `*${TITULO_S[s]}*`, ...xs.map(([a, b]) => (b === null ? a : `${a}: ${b || 'por asignar'}`))])].join('\n');
+  const aviso = (u) => `Hola, ${nombre(u.hermano).split(' ')[0]}. Tienes esta asignación el ${eldia(u.fecha)} a las ${hora(u.lunes, u.p.r)}: ${u.p.parte ? `${u.p.parte.t} (${u.p.parte.m} min), como ${u.p.etiqueta.toLowerCase()}${u.p.sala ? ', en la sala auxiliar' : ''}` : u.p.etiqueta.toLowerCase()}${u.p.par && P.quien(db(), u.lunes, u.p.par) ? `, con ${nombre(P.quien(db(), u.lunes, u.p.par))}` : ''}. ¿Me confirmas si puedes? Gracias.`;
 
   // ---- Pantallas ----
   const valido = (l) => (/^\d{4}-\d\d-\d\d$/.test(l ?? '') ? P.lunesDe(l) : P.lunesDe(D.hoy()));
   function admin(id) {
     const l = valido(id), us = P.usos(db()).filter((u) => u.lunes === l);
-    const reunion = (r) => { const e = estado(l, r); return h('section', { class: 'resumen' }, h('header', null, h('div', null, h('h2', null, NOMBRE[r]), h('p', null, `${dia(P.fechaDe(db(), l, r))}, ${hora(r)}`)), h('span', { class: 'sep' }), h('span', { class: `avancito ${e.clase}` }, e.texto)),
-      e.de ? lineas(l, r).map(([s, xs]) => h('div', { class: `parteseccion ${s}` }, h('h3', null, TITULO_S[s]), h('dl', null, xs.map(([a, b]) => [h('dt', null, a), h('dd', { class: b ? '' : 'falta' }, b || 'Por asignar')])))) : h('p', { class: 'nada' }, P.SEMANA[P.semana(db(), l).tipo]),
+    const reunion = (r) => { const e = estado(l, r); return h('section', { class: 'resumen' }, h('header', null, h('div', null, h('h2', null, NOMBRE[r]), h('p', null, `${dia(P.fechaDe(db(), l, r))}, ${hora(l, r)}`)), h('span', { class: 'sep' }), h('span', { class: `avancito ${e.clase}` }, e.texto)),
+      e.de ? lineas(l, r).map(([s, xs]) => h('div', { class: `parteseccion ${s}` }, h('h3', null, TITULO_S[s]), h('dl', null, xs.map(([a, b]) => (b === null ? h('dt', { class: 'solo' }, a) : [h('dt', null, a), h('dd', { class: b ? '' : 'falta' }, b || 'Por asignar')]))))) : h('p', { class: 'nada' }, P.SEMANA[P.semana(db(), l).tipo]),
       e.de > 0 && h('div', { class: 'botones' }, h('a', { class: 'btn primario', href: `#${RUTA[r]}/${l}` }, icono('lapiz'), 'Editar'), boton('Copiar para WhatsApp', () => copiar(texto(l, r), 'Programa copiado. Pégalo en el chat.')))); };
     const porAvisar = Object.values(us.reduce((g, u) => { (g[u.hermano] ??= []).push(u); return g; }, {})).sort((a, b) => nombre(a[0].hermano).localeCompare(nombre(b[0].hermano), 'es'));
     return [K.cabecera('Administración', l !== P.lunesDe(D.hoy()) && h('a', { class: 'btn', href: '#admin' }, 'Ir a esta semana')), pasos(l, 'admin'), h('div', { class: 'dosreuniones' }, reunion('v'), reunion('f')),
@@ -200,7 +214,7 @@ export function crear(K) {
       h('div', { class: 'opcionesprog' }, h('a', { class: 'btn icono', href: `#hoja/${r}/${P.otroMes(mes, -1)}`, 'aria-label': 'Mes anterior' }, icono('atras')), h('b', null, mesLargo(mes)), h('a', { class: 'btn icono', href: `#hoja/${r}/${P.otroMes(mes, 1)}`, 'aria-label': 'Mes siguiente' }, icono('adelante')),
         h('label', { class: 'check corto' }, h('input', { type: 'checkbox', checked: conTurnos.si, onchange: (e) => { conTurnos.si = e.target.checked; K.pintar(); } }), 'Con turnos de apoyo')),
       h('div', { class: 'marcohoja' }, h('div', { class: 'programa' }, h('header', null, h('h2', null, `Reunión ${r === 'v' ? 'Vida y Ministerio Cristianos' : 'del fin de semana'}`), h('p', null, [cong, mesLargo(mes)].filter(Boolean).join(', '))),
-        ls.map((l) => { const w = P.semana(db(), l); return h('article', null, h('h3', null, h('span', null, dia(P.fechaDe(db(), l, r))), r === 'v' && w.lectura && h('span', null, w.lectura)), P.hayReunion(w.tipo, r) ? h('div', { class: r === 'v' ? 'columnas' : '' }, lineas(l, r, conTurnos.si).map(([s, xs]) => h('div', { class: `parteseccion ${s}` }, h('h4', null, TITULO_S[s]), h('dl', null, xs.map(([a, b]) => [h('dt', null, a), h('dd', null, b)]))))) : h('p', null, P.SEMANA[w.tipo])); })))];
+        ls.map((l) => { const w = P.semana(db(), l); return h('article', null, h('h3', null, h('span', null, dia(P.fechaDe(db(), l, r))), r === 'v' && w.lectura && h('span', null, w.lectura)), P.hayReunion(w.tipo, r) ? h('div', { class: r === 'v' ? 'columnas' : '' }, lineas(l, r, conTurnos.si).map(([s, xs]) => h('div', { class: `parteseccion ${s}` }, h('h4', null, TITULO_S[s]), h('dl', null, xs.map(([a, b]) => (b === null ? h('dt', { class: 'solo' }, a) : [h('dt', null, a), h('dd', null, b)])))))) : h('p', null, P.SEMANA[w.tipo])); })))];
   }
 
   // ---- Aviso en el panel y ajustes ----
@@ -210,11 +224,24 @@ export function crear(K) {
     return h('section', null, h('h2', null, 'Próximas reuniones'), h('ul', { class: 'filas' }, xs.map((x) => h('li', null, h('a', { href: `#${RUTA[x.r]}/${x.l}` }, h('span', null, h('b', null, dia(x.f)), h('small', null, NOMBRE[x.r])), h('span', { class: `avancito ${x.e.clase}` }, x.e.texto))))));
   }
   function enAjustes(bloque) {
-    const c = P.ajustesR(db()), dd = (i) => DIAS[+i][1].toLowerCase();
-    return [bloque('Reuniones', h('p', null, `Entre semana: ${dd(c.diaV)}, ${c.horaV}. Fin de semana: ${dd(c.diaF)}, ${c.horaF}. ${c.salaB ? 'Con' : 'Sin'} sala auxiliar.`), boton('Cambiar', () => ventana({
-      titulo: 'Reuniones', campos: [{ n: 'diaV', l: 'Día de entre semana', t: 'select', v: String(c.diaV), op: DIAS.slice(0, 5) }, { n: 'horaV', l: 'Hora', t: 'time', v: c.horaV, req: 1 }, { n: 'diaF', l: 'Día del fin de semana', t: 'select', v: String(c.diaF), op: DIAS.slice(5) }, { n: 'horaF', l: 'Hora', t: 'time', v: c.horaF, req: 1 }, { n: 'salaB', l: 'Hay sala auxiliar', t: 'check', v: c.salaB },
-        ...['acomodador', 'microfonos', 'audio', 'video', 'plataforma'].map((k) => ({ n: k, l: `${P.ROLES[k][0]}: cuántos por reunión`, t: 'number', min: 0, max: 6, v: c[k], req: 1 }))],
-      hacer: (v) => A.guardar('ajustes', { ...c, ...v, diaV: +v.diaV, diaF: +v.diaF }),
+    const c = P.ajustesR(db()), hs = P.horarios(db()), l0 = P.lunesDe(D.hoy()), actual = hs.filter((x) => x.desde <= l0).at(-1), g = (cambios) => A.guardar('ajustes', { ...P.ajustesR(db()), cambios });
+    const decir = (x) => `${DIAS[x.diaV][1]} a las ${x.horaV} y ${DIAS[x.diaF][1].toLowerCase()} a las ${x.horaF}`;
+    const formDias = (x, nuevo) => ventana({
+      titulo: nuevo ? 'Programar cambio de días' : 'Días de reunión', intro: nuevo ? 'Todo lo que sigue desde esa fecha pasa al día nuevo, con los oradores incluidos. Lo anterior no se toca.' : 'Corrige este horario. Si las reuniones van a cambiar más adelante, mejor usa "Programar cambio".',
+      campos: [(nuevo || x.desde) && { n: 'desde', l: 'A partir de', t: 'date', v: nuevo ? `${+D.hoy().slice(0, 4) + 1}-01-01` : x.desde, req: 1, ayuda: 'Cuenta desde el lunes de esa semana.' }, { n: 'diaV', l: 'Reunión de entre semana', t: 'select', v: String(x.diaV), op: DIAS.slice(0, 5) }, { n: 'horaV', l: 'Hora', t: 'time', v: x.horaV, req: 1 }, { n: 'diaF', l: 'Reunión del fin de semana', t: 'select', v: String(x.diaF), op: DIAS.slice(5) }, { n: 'horaF', l: 'Hora', t: 'time', v: x.horaF, req: 1 }],
+      extra: !nuevo && x.desde && { texto: 'Quitar este cambio', hacer: () => g(hs.slice(1).filter((y) => y.desde !== x.desde)) },
+      hacer: (v) => {
+        const y = { diaV: +v.diaV, horaV: v.horaV, diaF: +v.diaF, horaF: v.horaF };
+        if (!nuevo && !x.desde) return A.guardar('ajustes', { ...P.ajustesR(db()), ...y });
+        const desde = P.lunesDe(v.desde), otros = hs.slice(1).filter((z) => nuevo || z.desde !== x.desde);
+        if (otros.some((z) => z.desde === desde)) throw new Error('Ya hay un cambio programado para esa semana.');
+        return g([...otros, { desde, ...y }]);
+      },
+    });
+    return [bloque('Días de reunión', h('ul', { class: 'filas horarios' }, hs.map((x) => h('li', null, h('span', { class: 'fila' }, h('span', null, h('b', null, decir(x)), h('small', null, x === actual ? 'Horario actual' : x.desde > l0 ? `Desde el ${fecha(x.desde)}` : 'Horario anterior'))), boton('Cambiar', () => formDias(x))))), boton('Programar cambio', () => formDias(hs.at(-1), true), 'primario', 'mas')),
+    bloque('Sala auxiliar y turnos de apoyo', h('p', null, `${c.salaB ? 'Con' : 'Sin'} sala auxiliar. ${plural(['acomodador', 'microfonos', 'audio', 'video', 'plataforma'].reduce((n, k) => n + +c[k], 0), 'turno', 'turnos')} de apoyo por reunión.`), boton('Cambiar', () => ventana({
+      titulo: 'Sala auxiliar y turnos', campos: [{ n: 'salaB', l: 'Hay sala auxiliar', t: 'check', v: c.salaB }, ...['acomodador', 'microfonos', 'audio', 'video', 'plataforma'].map((k) => ({ n: k, l: `${P.ROLES[k][0]}: cuántos por reunión`, t: 'number', min: 0, max: 6, v: c[k], req: 1 }))],
+      hacer: (v) => A.guardar('ajustes', { ...P.ajustesR(db()), ...v }),
     }))),
     bloque('Lista de discursos públicos', h('p', null, `${plural(D.lista(db(), 'discursos').length, 'discurso', 'discursos')} en la lista. También se van guardando solos los que escribes en el programa.`), boton('Pegar lista', () => ventana({
       titulo: 'Pegar lista de discursos', intro: 'Un discurso por renglón: primero el número y después el título.', campos: [{ n: 'x', l: 'Lista', t: 'area', req: 1 }],

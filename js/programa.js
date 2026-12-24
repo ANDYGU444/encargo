@@ -18,13 +18,20 @@ export const USUAL = (p) => (p.sexo === 'm' ? DE_MUJER : p.privilegio === 'ancia
 
 export const SEMANA = { normal: 'Semana normal', visita: 'Visita del superintendente de circuito', asamblea: 'Asamblea (sin reuniones)', sinV: 'Sin reunión de entre semana', sinF: 'Sin reunión de fin de semana' };
 export const SECCION = { tesoros: 'Tesoros de la Biblia', maestros: 'Seamos mejores maestros', vida: 'Nuestra vida cristiana' };
-export const CLASES = { tesoros: [['tesoros', 'Discurso'], ['perlas', 'Perlas escondidas'], ['lectura', 'Lectura de la Biblia']], maestros: [['demo', 'Con ayudante'], ['discursoE', 'Discurso'], ['parte', 'Análisis con el auditorio']], vida: [['parte', 'Parte'], ['estudio', 'Estudio bíblico de la congregación']] };
-const PARTES = [['tesoros', 'tesoros', 'Discurso', 10], ['tesoros', 'perlas', 'Busquemos perlas escondidas', 10], ['tesoros', 'lectura', 'Lectura de la Biblia', 4], ['maestros', 'demo', 'Empiece conversaciones', 3], ['maestros', 'demo', 'Haga revisitas', 4], ['maestros', 'demo', 'Haga discípulos', 5], ['vida', 'parte', 'Parte', 15], ['vida', 'estudio', 'Estudio bíblico de la congregación', 30]]
+export const CLASES = { tesoros: [['tesoros', 'Discurso'], ['perlas', 'Perlas escondidas'], ['lectura', 'Lectura de la Biblia']], maestros: [['demo', 'Estudiante y ayudante'], ['discursoE', 'Una sola persona'], ['parte', 'Análisis con el auditorio']], vida: [['parte', 'Parte'], ['estudio', 'Estudio bíblico de la congregación']] };
+const PARTES = [['tesoros', 'tesoros', '', 10], ['tesoros', 'perlas', 'Busquemos perlas escondidas', 10], ['tesoros', 'lectura', 'Lectura de la Biblia', 4], ['maestros', 'demo', 'Empiece conversaciones', 3], ['maestros', 'demo', 'Haga revisitas', 4], ['maestros', 'demo', 'Haga discípulos', 5], ['vida', 'parte', '', 15], ['vida', 'estudio', 'Estudio bíblico de la congregación', 30]]
   .map(([s, k, t, m], i) => ({ id: `p${i + 1}`, s, k, t, m }));
 
 export const ajustesR = (db) => ({ id: 'reuniones', diaV: 3, horaV: '19:00', diaF: 6, horaF: '10:00', salaB: false, acomodador: 2, microfonos: 2, audio: 1, video: 1, plataforma: 1, ...db.ajustes.reuniones });
 export const lunesDe = (f) => sumar(f, -((new Date(`${f}T00:00:00Z`).getUTCDay() + 6) % 7));
-export const fechaDe = (db, lunes, r) => sumar(lunes, +ajustesR(db)[r === 'v' ? 'diaV' : 'diaF']);
+export const titulo = (x) => x.t || { tesoros: 'Discurso', demo: 'Asignación de estudiante', discursoE: 'Discurso de estudiante' }[x.k] || 'Parte';
+// Los días de reunión pueden cambiar desde una fecha: lo anterior conserva su día. Una semana suelta también puede tener el suyo.
+export const horarios = (db) => { const { diaV, horaV, diaF, horaF, cambios = [] } = ajustesR(db); return [{ desde: '', diaV, horaV, diaF, horaF }, ...[...cambios].sort((a, b) => a.desde.localeCompare(b.desde))]; };
+export function cuando(db, lunes, r) {
+  const R = r.toUpperCase(), w = db.semanas[lunes], x = w && !w.del && w[`hora${R}`] ? w : horarios(db).filter((y) => y.desde <= lunes).at(-1);
+  return { dia: +x[`dia${R}`], hora: x[`hora${R}`], suelto: x === w };
+}
+export const fechaDe = (db, lunes, r) => sumar(lunes, cuando(db, lunes, r).dia);
 export function semana(db, lunes) { const x = db.semanas[lunes]; return { tipo: 'normal', lectura: '', canciones: ['', '', ''], partes: PARTES, ...(x?.del ? null : x), id: lunes }; }
 export function finde(db, lunes) { const x = db.finde[lunes]; return { visitante: '', congregacion: '', numero: '', titulo: '', cancion: '', atalaya: '', confirmado: false, ...(x?.del ? null : x), id: lunes }; }
 export const hayReunion = (tipo, r) => tipo !== 'asamblea' && tipo !== (r === 'v' ? 'sinV' : 'sinF');
@@ -39,7 +46,7 @@ export function puestos(db, lunes, r) {
     pon('oracion1', 'oracion', 'Oración inicial', { s: 'inicio' });
     for (const p of w.partes) {
       if (visita && p.k === 'estudio') continue;
-      const y = { s: p.s, parte: p }, doble = p.k === 'demo', rol = doble ? 'estudiante' : p.k;
+      const y = { s: p.s, parte: { ...p, t: titulo(p) } }, doble = p.k === 'demo', rol = doble ? 'estudiante' : p.k;
       pon(`${p.id}.a`, rol, doble ? 'Estudiante' : p.k === 'estudio' ? 'Conductor' : p.k === 'lectura' || p.k === 'discursoE' ? 'Estudiante' : 'A cargo de', { ...y, par: doble && `v.${p.id}.b` });
       if (doble) pon(`${p.id}.b`, 'ayudante', 'Ayudante', { ...y, par: `v.${p.id}.a` });
       if (p.k === 'estudio') pon(`${p.id}.b`, 'lectorEstudio', 'Lector', y);
@@ -109,23 +116,33 @@ export function repartir(db, lunes, r) {
   return { nuevos, sin };
 }
 
+// Lo que se escribe o se pega en un renglón: "8. Confía en Jehová: (15 mins.)" queda en título y minutos.
+export function leerTema(x) {
+  const l = x.replace(/\s+/g, ' ').trim().replace(/^\d{1,2}\. +/, ''), m = l.match(/\((\d+) ?min[^)]*\)/i);
+  return { t: (m ? l.slice(0, m.index) : l).replace(/[\s:]+$/, ''), m: m ? +m[1] : null };
+}
+export const leerCancion = (x) => x.replace(/\s+/g, ' ').trim().replace(/^canci[oó]n +/i, '').replace(/^(\d+) *[-–:.] */, '$1 - ').replace(/[\s.]+$/, '');
+// Con solo el número, busca el título que ya se escribió en otra semana.
+export const conTitulo = (db, c) => (/^\d+$/.test(c) ? lista(db, 'semanas').sort((a, b) => b.id.localeCompare(a.id)).flatMap((w) => w.canciones ?? []).find((y) => y.startsWith(`${c} - `)) ?? c : c);
+
 // Lee el programa de la semana copiado y pegado por la persona.
 export function leerPrograma(texto) {
   let s = null, p = null, lectura = ''; const partes = [], canciones = [];
   for (const cruda of texto.split(/\r?\n/)) {
     const l = cruda.replace(/\s+/g, ' ').trim(), n = sinTildes(l);
     if (!l) continue;
-    const c = n.match(/^(?:.{0,3})cancion (\d+)/) ?? n.match(/\| ?cancion (\d+)/); if (c) canciones.push(c[1]);
+    const c = l.match(/(?:^.{0,3}|\| ?)canci[oó]n (\d+)(?: *[-–:] *([^|(]+))?/i); if (c) canciones.push(leerCancion(c[1] + (c[2] ? ` - ${c[2]}` : '')));
     if (/^tesoros de la biblia/.test(n)) { s = 'tesoros'; p = null; continue; }
     if (/^seamos mejores maestros/.test(n)) { s = 'maestros'; p = null; continue; }
     if (/^nuestra vida cristiana/.test(n)) { s = 'vida'; p = null; continue; }
     if (/^palabras de conclusion/.test(n)) { p = null; continue; }
+    const enc = !s && !lectura && l.match(/^\d.*\|\s*(\D+ \d[\d\s,\-–:]*)$/); if (enc) { lectura = enc[1].trim(); continue; }
     if (!s) { if (!lectura && /^[\p{Lu}\d .]*\p{Lu}{3,}[\p{Lu} ]* \d+[\d\s,\-–:]*$/u.test(l) && !/ DE \p{Lu}/u.test(l)) lectura = l; continue; }
     const t = l.match(/^(\d{1,2})\. (.+)/), m = l.match(/\((\d+) ?min[^)]*\)\.? ?(.*)/);
-    if (t && +t[1] === partes.length + 1) { p = { id: `p${t[1]}`, s, k: '', t: t[2].replace(/ ?\(\d+ ?min.*/, '').trim(), m: 0 }; partes.push(p); }
+    if (t && +t[1] === partes.length + 1) { p = { id: `p${t[1]}`, s, k: '', t: leerTema(t[2]).t, m: 0 }; partes.push(p); }
     if (p && !p.k && m) {
       p.m = +m[1]; const q = sinTildes(p.t), resto = sinTildes(m[2]);
-      p.k = s === 'tesoros' ? (/perlas/.test(q) ? 'perlas' : /lectura de la biblia/.test(q) ? 'lectura' : 'tesoros') : s === 'vida' ? (/estudio biblico de la congregacion/.test(q) ? 'estudio' : 'parte') : /^discurso/.test(resto) || /^discurso/.test(q) ? 'discursoE' : /^analisis/.test(resto) ? 'parte' : 'demo';
+      p.k = s === 'tesoros' ? (/perlas/.test(q) ? 'perlas' : /lectura de la biblia/.test(q) ? 'lectura' : 'tesoros') : s === 'vida' ? (/estudio biblico de (la )?congregacion/.test(q) ? 'estudio' : 'parte') : /^discurso/.test(resto) || /^discurso/.test(q) ? 'discursoE' : /^analisis/.test(resto) ? 'parte' : 'demo';
     }
   }
   for (const x of partes) x.k ||= CLASES[x.s][0][0];

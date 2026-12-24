@@ -18,6 +18,8 @@ export function datosDemo() {
   [['Alan Visita', 'Norte de ejemplo', '3, 11'], ['Beto Visita', 'Sur de ejemplo', '6, 14, 15'], ['Ciro Visita', 'Norte de ejemplo', '8, 17']].forEach(([nombre, congregacion, discursos], i) => pon('visitantes', { id: `v${i}`, nombre, congregacion, telefono: '', discursos }));
   // Las semanas pasadas y la que sigue se llenan con el mismo reparto automático de la app.
   const lun = R.lunesDe(h), anc = Object.values(db.hermanos).filter((x) => x.privilegio === 'anciano');
+  const base = R.semana(db, lun), TT = ['Título del discurso de ejemplo', '', '', '', '', '', 'Parte de ejemplo con un tema más largo', ''];
+  for (let i = -8; i <= 1; i++) pon('semanas', { ...base, id: sumar(lun, 7 * i), lectura: `LIBRO DE EJEMPLO ${20 + 2 * i}, ${21 + 2 * i}`, canciones: [`${30 + i} - Canción de ejemplo`, `${60 + i} - Otra canción de ejemplo`, `${90 + i} - Canción final de ejemplo`], partes: base.partes.map((x, j) => ({ ...x, t: TT[j] || x.t })) });
   for (let i = -8; i <= 4; i++) {
     const l = sumar(lun, 7 * i), v = db.visitantes[`v${(i + 9) % 3}`], loc = i % 2 === 0;
     pon('finde', { ...R.finde(db, l), visitante: loc ? '' : v.nombre, congregacion: loc ? '' : v.congregacion, numero: String(i + 9), titulo: `Tema de ejemplo número ${i + 9}`, confirmado: i < 2 });

@@ -25,9 +25,9 @@ Haz **una llave por dispositivo**, todas desde la cuenta dueña del repositorio.
 Sube los archivos nuevos encima de los anteriores en el repositorio público y vuelve a abrir la app con internet. Los datos no se tocan.
 
 ## Reuniones
-1. **Ajustes > Reuniones:** pon los días, las horas y cuántos turnos de apoyo hay.
+1. **Ajustes > Días de reunión:** pon los días y las horas. Si van a cambiar, usa **Programar cambio** con la fecha: las semanas anteriores conservan su día.
 2. **Administración > Publicadores:** agrégalos (se puede pegar la lista) y marca en cada ficha lo que puede hacer.
-3. **Entre semana > Pegar programa:** copia la semana desde jw.org y se llenan las partes, los minutos y las canciones.
+3. **Entre semana > Pegar programa:** copia la semana desde jw.org y se llenan las partes, los minutos y las canciones. También se puede escribir o pegar cada tema en su renglón.
 4. **Repartir lo que falta:** pone en cada espacio a quien lleva más tiempo sin hacerlo. No usa a quien está fuera, no repite a nadie en la misma reunión (salvo una oración si no hay más gente) y pone ayudantes del mismo sexo o de la familia. Siempre revisa el resultado.
 
 El programa impreso, los avisos y los textos copiados para WhatsApp ya no están cifrados.
